@@ -291,7 +291,8 @@ export async function handleLauncher(request, context, deps) {
       try { await deps.store.set(key, JSON.stringify(next)); } catch (e) { /* keep going: the delay still applies */ }
     }
     await deps.sleep(WRONG_DELAY_MS);
-    return loginPage(here, next && next.until > now ? "wait" : "wrong");
+    // The 5th wrong try still gets "didn't work"; the wait it starts refuses the 6th (5 free tries).
+    return loginPage(here, next && next.n > FREE_TRIES && next.until > now ? "wait" : "wrong");
   }
 
   return loginPage(here, null);
