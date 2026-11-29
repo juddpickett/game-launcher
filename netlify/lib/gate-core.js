@@ -1,10 +1,10 @@
-// gate v2.0
+// gate v2.1
 // Shared crypto and HTTP helpers for the launcher and every game gate.
 // Master copy lives in the game-launcher repo (netlify/lib/gate-core.js).
 // Games carry an exact copy; the "gate vX.Y" line above shows which copy a game has.
 // No secrets live in this file. Works in Netlify Edge Functions (Deno) and Node 20+.
 
-export const GATE_VERSION = "2.0";
+export const GATE_VERSION = "2.1";
 export const DAY_SEC = 60 * 60 * 24;
 export const SIGN_IN_DAYS = 30;
 export const SIGN_IN_SEC = SIGN_IN_DAYS * DAY_SEC;

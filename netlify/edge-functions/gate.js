@@ -1,4 +1,4 @@
-// gate v2.0 (launcher v1.4)
+// gate v2.1 (launcher v1.4)
 // Launcher password gate, sign-out, slowed wrong guesses, and /go launcher passes.
 // Runs on the live site; on previews only when GATE_TEST_ON_PREVIEW=1 (a preview-only setting).
 // Settings (Netlify, never in this repo): LAUNCHPAD_PASSWORD, GATE_SIGNING_KEY.

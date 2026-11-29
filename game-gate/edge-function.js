@@ -1,4 +1,4 @@
-// gate v2.0
+// gate v2.1
 // Copy to <game repo>/netlify/edge-functions/gate.js. Keep excludedPath the same as publicPaths
 // in netlify/lib/gate-config.js (plus "/api/*" for a game whose functions check cookies themselves).
 // Settings (Netlify, never in the repo): GATE_PUBLIC_KEY, GATE_COOKIE_KEY, and ROOM_KEY for online games.

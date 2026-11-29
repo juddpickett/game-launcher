@@ -1,4 +1,4 @@
-# Game gate (gate v2.0), master copy
+# Game gate (gate v2.1), master copy
 
 Each live game carries a copy of these files. The `// gate vX.Y` first line shows which copy a game has; checklist step 1 compares it with this repo.
 

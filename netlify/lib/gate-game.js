@@ -1,4 +1,4 @@
-// gate v2.0
+// gate v2.1
 // Game gate logic. Master copy lives in the game-launcher repo (netlify/lib/gate-game.js);
 // each game carries an exact copy plus its own gate-config.js. No secrets live in this file.
 //
@@ -153,19 +153,19 @@ function text(msg, status) {
 
 // Let the file through, with headers that keep it out of shared caches.
 // Versioned files (?v=...) may stay in the player's own browser for a year.
+// Every other file is "private, no-cache" whatever the site's own headers say (v2.1): the browser asks
+// again each time, so the gate sees every load (a 304 when the file hasn't changed, so little bandwidth).
 async function pass(next, url, page, cookies) {
   const res = await next();
   const out = new Response(res.body, res);
-  if (page) {
-    out.headers.set("cache-control", "private, no-cache");
-    out.headers.set("referrer-policy", "no-referrer");
-  } else if (url.searchParams.has("v") && res.status === 200) {
+  if (page) out.headers.set("referrer-policy", "no-referrer");
+  if (!page && url.searchParams.has("v") && res.status === 200) {
     out.headers.set("cache-control", "private, max-age=31536000, immutable");
   } else {
-    const cc = res.headers.get("cache-control") || "";
-    out.headers.set("cache-control", cc ? cc.replace(/\bpublic\b/g, "private").replace(/\bs-maxage=\d+,?\s*/g, "") : "private, no-cache");
-    if (!/\bprivate\b/.test(out.headers.get("cache-control"))) out.headers.set("cache-control", "private, " + out.headers.get("cache-control"));
+    out.headers.set("cache-control", "private, no-cache");
   }
+  out.headers.delete("expires");
+  out.headers.delete("cdn-cache-control");
   out.headers.delete("netlify-cdn-cache-control");
   for (const c of cookies || []) out.headers.append("set-cookie", c);
   return out;

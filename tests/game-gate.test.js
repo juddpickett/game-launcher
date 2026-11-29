@@ -162,7 +162,7 @@ test("cache headers: never public, versioned files cached a year in the browser"
   const v = await handleGame(req("/js/app.js?v=1.0", { page: false, cookie: c }), prod, cfg, deps);
   assert.equal(v.headers.get("cache-control"), "private, max-age=31536000, immutable");
   const w = await handleGame(req("/data.txt", { page: false, cookie: c }), prod, cfg, deps);
-  assert.equal(w.headers.get("cache-control"), "private, max-age=86400");
+  assert.equal(w.headers.get("cache-control"), "private, no-cache", "a site header like public, max-age=86400 never survives the gate");
   const p = await handleGame(req("/", { cookie: c }), prod, cfg, deps);
   assert.equal(p.headers.get("cache-control"), "private, no-cache");
   assert.equal(p.headers.get("referrer-policy"), "no-referrer");

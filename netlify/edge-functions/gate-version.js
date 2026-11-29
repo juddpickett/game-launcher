@@ -1,4 +1,4 @@
-// gate v2.0 (launcher v1.3)
+// gate v2.1 (launcher v1.3)
 // Public key-version endpoint. Games call it on page opens to learn whether everyone was signed out.
 // It's only a number. Netlify's CDN caches it for 5 minutes, so most checks never run this function.
 // To sign everyone out, raise the number in Blobs (store "gate", key "key-version"); see README.
