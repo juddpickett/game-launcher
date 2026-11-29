@@ -1,0 +1,12 @@
+{
+  "updated": "2026-11-29",
+  "games": [
+    { "id": "sprocket",  "name": "Sprocket",      "site": "spark-pickett",       "liveUrl": "https://spark-pickett.netlify.app/",       "testUrl": null, "testBuild": null, "testDate": null },
+    { "id": "2by2",      "name": "2-by-2",        "site": "two-by-two-pickett",  "liveUrl": "https://two-by-two-pickett.netlify.app/",  "testUrl": null, "testBuild": null, "testDate": null },
+    { "id": "wordduel",  "name": "Word Duel",     "site": "word-duel-47c7fc",    "liveUrl": "https://word-duel-47c7fc.netlify.app/",    "testUrl": null, "testBuild": null, "testDate": null },
+    { "id": "scroll",    "name": "Scroll Road",   "site": "scroll-road-pickett", "liveUrl": "https://scroll-road-pickett.netlify.app/", "testUrl": null, "testBuild": null, "testDate": null },
+    { "id": "mischief",  "name": "Mini Mischief", "site": "mini-mischief",       "liveUrl": "https://mini-mischief.netlify.app/",       "testUrl": null, "testBuild": null, "testDate": null },
+    { "id": "reversal",  "name": "Reversal",      "site": "reversal-othel-game", "liveUrl": "https://reversal-othel-game.netlify.app/", "testUrl": null, "testBuild": null, "testDate": null },
+    { "id": "liquid",    "name": "Liquid Sort",   "site": "liquid-sort-game",    "liveUrl": "https://liquid-sort-game.netlify.app/",    "testUrl": null, "testBuild": null, "testDate": null }
+  ]
+}

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Game Launchpad</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+:root {
+  --bg: #1a2230; --tile: #2a364b; --ink: #f3f5f9; --muted: #a5afc2;
+  --live: #3fb67a; --test: #f0a24e; --test-ink: #1b1206;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 14px;
+  padding-top: max(28px, env(safe-area-inset-top, 0px)); padding-bottom: max(28px, env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; align-items: center; gap: 22px;
+}
+h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .02em; color: var(--muted); }
+.seg { display: inline-flex; background: var(--tile); border-radius: 99px; padding: 4px; gap: 4px; }
+.seg button { font: 600 15px var(--body); border: 0; border-radius: 99px; padding: 9px 26px; background: transparent; color: var(--ink); cursor: pointer; }
+.seg button.l[aria-pressed="true"] { background: var(--live); color: #fff; }
+.seg button.t[aria-pressed="true"] { background: var(--test); color: var(--test-ink); }
+.grid { display: grid; grid-template-columns: repeat(4, 82px); gap: 24px 18px; justify-content: center; max-width: 100%; }
+@media (max-width: 420px) { .grid { grid-template-columns: repeat(3, 82px); } }
+.app { display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: var(--ink); text-align: center; min-width: 0; }
+.app svg, .app .mono-icon { width: 64px; height: 64px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,.3); }
+.app .name { font-size: 12.5px; line-height: 1.25; }
+.app .build { font-family: var(--mono); font-size: 10.5px; color: var(--test); max-width: 82px; overflow-wrap: anywhere; line-height: 1.25; }
+.app.off { opacity: .4; cursor: default; }
+.app.off .build { color: var(--muted); font-family: var(--body); }
+.mono-icon { display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 26px; color: #fff; }
+.app:focus-visible, .seg button:focus-visible { outline: 2px solid var(--test); outline-offset: 3px; border-radius: 16px; }
+.cap { font-size: 12.5px; color: var(--muted); text-align: center; max-width: 40ch; }
+@media (prefers-reduced-motion: no-preference) { .app svg, .app .mono-icon { transition: transform .15s ease; } .app:not(.off):hover svg, .app:not(.off):hover .mono-icon { transform: translateY(-2px); } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-sprocket" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#3b4a6b"/><g fill="#f2b84b"><circle cx="32" cy="32" r="13"/><rect x="29" y="10" width="6" height="10" rx="2"/><rect x="29" y="44" width="6" height="10" rx="2"/><rect x="10" y="29" width="10" height="6" rx="2"/><rect x="44" y="29" width="10" height="6" rx="2"/><g transform="rotate(45 32 32)"><rect x="29" y="10" width="6" height="10" rx="2"/><rect x="29" y="44" width="6" height="10" rx="2"/><rect x="10" y="29" width="10" height="6" rx="2"/><rect x="44" y="29" width="10" height="6" rx="2"/></g></g><circle cx="32" cy="32" r="5" fill="#3b4a6b"/></symbol>
+    <symbol id="i-wordduel" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1d6f5c"/><g transform="rotate(-8 21 28)"><rect x="10" y="16" width="22" height="24" rx="3" fill="#f6e7c1"/><text x="21" y="34" font-family="Georgia,serif" font-weight="700" font-size="15" fill="#1d6f5c" text-anchor="middle">W</text></g><g transform="rotate(7 43 34)"><rect x="32" y="22" width="22" height="24" rx="3" fill="#f6e7c1"/><text x="43" y="40" font-family="Georgia,serif" font-weight="700" font-size="15" fill="#1d6f5c" text-anchor="middle">D</text></g></symbol>
+    <symbol id="i-2by2" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#6b4a2e"/><path d="M8 44 Q32 56 56 44 L52 50 Q32 60 12 50 Z" fill="#d9a066"/><rect x="14" y="14" width="15" height="21" rx="3" fill="#fff" transform="rotate(-10 21 24)"/><rect x="35" y="14" width="15" height="21" rx="3" fill="#fff" transform="rotate(10 42 24)"/><circle cx="21" cy="24" r="4" fill="#2f7fbf"/><circle cx="42" cy="24" r="4" fill="#2f7fbf"/></symbol>
+    <symbol id="i-scroll" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#7a3b56"/><rect x="16" y="14" width="32" height="36" fill="#f3dfb6"/><rect x="12" y="10" width="40" height="7" rx="3.5" fill="#c99b5a"/><rect x="12" y="47" width="40" height="7" rx="3.5" fill="#c99b5a"/><path d="M32 20 L32 44" stroke="#7a3b56" stroke-width="3" stroke-dasharray="4 4"/></symbol>
+    <symbol id="i-reversal" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#2c6e3f"/><circle cx="23" cy="25" r="9" fill="#111"/><circle cx="41" cy="25" r="9" fill="#f5f5f5"/><circle cx="23" cy="43" r="9" fill="#f5f5f5"/><circle cx="41" cy="43" r="9" fill="#111"/></symbol>
+    <symbol id="i-liquid" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#2b3f74"/><g stroke="#cfe0ff" stroke-width="2.5" fill="none"><path d="M14 12 v34 a6 6 0 0 0 12 0 v-34"/><path d="M38 12 v34 a6 6 0 0 0 12 0 v-34"/></g><path d="M15.3 34 h9.4 v12 a4.7 4.7 0 0 1 -9.4 0z" fill="#ff6b8a"/><path d="M15.3 26 h9.4 v8 h-9.4z" fill="#ffd54a"/><path d="M39.3 30 h9.4 v16 a4.7 4.7 0 0 1 -9.4 0z" fill="#4fd1a5"/></symbol>
+    <symbol id="i-mischief" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#8a3a2b"/><circle cx="20" cy="22" r="8" fill="#e9c7b8"/><circle cx="44" cy="22" r="8" fill="#e9c7b8"/><circle cx="32" cy="36" r="16" fill="#e9c7b8"/><circle cx="26" cy="33" r="2.5" fill="#2a1712"/><circle cx="38" cy="33" r="2.5" fill="#2a1712"/><path d="M26 42 Q32 47 38 41" stroke="#2a1712" stroke-width="2.5" fill="none" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<h1>Game Launchpad</h1>
+<div class="seg" role="group" aria-label="Which version to open">
+  <button type="button" class="l" id="mode-live" aria-pressed="true">Live</button>
+  <button type="button" class="t" id="mode-test" aria-pressed="false">Test</button>
+</div>
+<div class="grid" id="grid" aria-live="polite"></div>
+<p class="cap" id="cap">Loading games…</p>
+
+<script>
+(function () {
+  var games = [], updated = "", mode = "live";
+  try { if (location.hash === "#test" || (!location.hash && localStorage.getItem("launchpad-mode") === "test")) mode = "test"; } catch (e) {}
+
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var safeUrl = function (u) { return typeof u === "string" && /^https:\/\/[a-z0-9.-]+\.netlify\.app(\/|$)/i.test(u) ? u : null; };
+  var hue = function (s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; };
+  var iconFor = function (g) {
+    if (g.id && document.getElementById("i-" + g.id)) return '<svg aria-hidden="true"><use href="#i-' + esc(g.id) + '"/></svg>';
+    return '<span class="mono-icon" aria-hidden="true" style="background:hsl(' + hue(g.name || "?") + ' 40% 38%)">' + esc((g.name || "?").charAt(0).toUpperCase()) + '</span>';
+  };
+
+  function render() {
+    document.getElementById("mode-live").setAttribute("aria-pressed", mode === "live");
+    document.getElementById("mode-test").setAttribute("aria-pressed", mode === "test");
+    document.getElementById("grid").innerHTML = games.map(function (g) {
+      var url = safeUrl(mode === "live" ? g.liveUrl : g.testUrl);
+      var build = "";
+      if (mode === "test") build = '<span class="build">' + (url ? esc(g.testBuild || "no build #") : "no test yet") + '</span>';
+      var inner = iconFor(g) + '<span class="name">' + esc(g.name) + '</span>' + build;
+      var tip = mode === "test" && g.testDate ? ' title="Test deployed ' + esc(g.testDate) + '"' : "";
+      return url
+        ? '<a class="app" href="' + esc(url) + '" target="_blank" rel="noopener"' + tip + '>' + inner + '</a>'
+        : '<span class="app off">' + inner + '</span>';
+    }).join("");
+    document.getElementById("cap").textContent = (mode === "live" ? "Tap a game to open its live version." : "Tap a game to open its newest test version.")
+      + (updated ? " List updated " + updated + "." : "");
+  }
+
+  function setMode(m) {
+    mode = m;
+    try { localStorage.setItem("launchpad-mode", m); } catch (e) {}
+    history.replaceState(null, "", m === "test" ? "#test" : "#live");
+    render();
+  }
+  document.getElementById("mode-live").addEventListener("click", function () { setMode("live"); });
+  document.getElementById("mode-test").addEventListener("click", function () { setMode("test"); });
+
+  fetch("games.json", { cache: "no-store" })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (data) { games = Array.isArray(data.games) ? data.games : []; updated = data.updated || ""; render(); })
+    .catch(function () { document.getElementById("cap").textContent = "Couldn't load games.json. Check that it sits next to index.html and is valid JSON."; });
+})();
+</script>
+</body>
+</html>
