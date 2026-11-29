@@ -153,6 +153,18 @@ test("after 5 wrong tries the next tries wait, doubling, capped at 15 minutes", 
   assert.equal(nextFailRecord(rec, now + 16 * 60).n, 1);
 });
 
+test("5 free tries: each of the first 5 wrong tries says it didn't work; the 6th is the first refused", async () => {
+  const d = deps();
+  for (let i = 1; i <= FREE_TRIES; i++) {
+    const r = await handleLauncher(req("/", { method: "POST", form: { password: "nope" } }), prod, d);
+    assert.equal(r.status, 200, "try " + i);
+    assert.match(await r.text(), /didn&#39;t work/, "try " + i);
+  }
+  const sixth = await handleLauncher(req("/", { method: "POST", form: { password: "nope" } }), prod, d);
+  assert.equal(sixth.status, 429);
+  assert.match(await sixth.text(), /Too many tries/);
+});
+
 test("during a wait the password is not checked, even when right", async () => {
   const d = deps();
   for (let i = 0; i < FREE_TRIES; i++) await handleLauncher(req("/", { method: "POST", form: { password: "nope" } }), prod, d);
