@@ -9,6 +9,7 @@ Each live game carries a copy of these files. The `// gate vX.Y` first line show
 | `game-gate/edge-function.js` | `netlify/edge-functions/gate.js` (fix `excludedPath` to match the game's public files) |
 | `game-gate/gate-config.example.js` | `netlify/lib/gate-config.js` (fill in for the game) |
 | `tests/game-gate.test.js` | the game's tests, pointed at its own config |
+| (new file) | `netlify/lib/package.json` with `{ "type": "module" }`, when the game's own package.json isn't ESM, so Node reads the gate files as modules |
 
 Every gated game needs these Netlify settings (names only, never values in a repo or a chat):
 
