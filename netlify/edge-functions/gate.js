@@ -10,7 +10,7 @@ import {
   passwordToken,
   cookieMatches,
   cookieHeader
-} from "./_auth.js";
+} from "../lib/auth.js";
 
 export const config = {
   path: "/*",

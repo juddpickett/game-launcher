@@ -11,7 +11,7 @@ import {
   passwordToken,
   cookieMatches,
   cookieHeader
-} from "../netlify/edge-functions/_auth.js";
+} from "../netlify/lib/auth.js";
 import gate, { config } from "../netlify/edge-functions/gate.js";
 
 function ctx(deployContext, cookie) {
