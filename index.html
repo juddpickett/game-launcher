@@ -102,12 +102,14 @@ h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .02em; color:
     document.getElementById("mode-test").setAttribute("aria-pressed", mode === "test");
     document.getElementById("grid").innerHTML = games.map(function (g) {
       var url = safeUrl(mode === "live" ? g.liveUrl : g.testUrl);
+      // v1.4: live games open through /go, which signs a one-minute pass for that game.
+      var href = url && mode === "live" && /^[a-z0-9-]+$/.test(g.site || "") ? "/go?game=" + encodeURIComponent(g.site) : url;
       var build = "";
       if (mode === "test") build = '<span class="build">' + (url ? esc(g.testBuild || "no build #") : "no test yet") + '</span>';
       var inner = iconFor(g) + '<span class="name">' + esc(g.name) + '</span>' + build;
       var tip = mode === "test" && g.testDate ? ' title="Test deployed ' + esc(g.testDate) + '"' : "";
       return url
-        ? '<a class="app" href="' + esc(url) + '" target="_blank" rel="noopener"' + tip + '>' + inner + '</a>'
+        ? '<a class="app" href="' + esc(href) + '" target="_blank" rel="noopener"' + tip + '>' + inner + '</a>'
         : '<span class="app off">' + inner + '</span>';
     }).join("");
     document.getElementById("cap").textContent = (mode === "live" ? "Tap a game to open its live version." : "Tap a game to open its newest test version.")

@@ -1,4 +1,4 @@
-// Launcher gate logic (v1.3). The edge function in netlify/edge-functions/gate.js
+// Launcher gate logic (v1.3 + v1.4). The edge function in netlify/edge-functions/gate.js
 // is a thin wrapper around handleLauncher(); tests call it directly with fake inputs.
 // No secrets live in this file: the password and keys come from Netlify settings.
 import {
@@ -11,6 +11,7 @@ import {
   guessKey
 } from "./auth.js";
 import {
+  PASS_TTL_SEC,
   gateActive,
   isProductionContext,
   isPageRequest,
@@ -18,7 +19,10 @@ import {
   setCookie,
   clearCookie,
   safePath,
+  signPass,
+  randomId,
   nowSec,
+  cryptoSupport,
   escapeHtml
 } from "./gate-core.js";
 
@@ -32,6 +36,29 @@ export const STORE_DOWN_DELAY_MS = 2000;  // if the store can't be read, every t
 
 export function storeName(context) {
   return isProductionContext(context) ? "gate" : "gate-preview";
+}
+
+// ---------- games allowlist (from games.json, bundled with the launcher) ----------
+export function allowedSites(games) {
+  const out = {};
+  const list = games && Array.isArray(games.games) ? games.games : [];
+  for (const g of list) {
+    if (!g || typeof g.site !== "string" || !/^[a-z0-9-]+$/.test(g.site)) continue;
+    let host = "";
+    try { host = new URL(g.liveUrl).host; } catch (e) { continue; }
+    if (host === g.site + ".netlify.app") out[g.site] = { site: g.site, name: String(g.name || g.site) };
+  }
+  return out;
+}
+
+// Where /go may send someone. Live: only the game's own live address.
+// Previews with the test switch: also that game's own preview addresses (xxx--site.netlify.app),
+// which only the site owner can create.
+export function destinationOrigin(site, to, live) {
+  const own = "https://" + site + ".netlify.app";
+  if (live || typeof to !== "string" || to === "") return own;
+  const re = new RegExp("^https://[a-z0-9-]+--" + site.replace(/[-]/g, "\\-") + "\\.netlify\\.app$");
+  return re.test(to) ? to : own;
 }
 
 // ---------- pages ----------
@@ -134,10 +161,21 @@ function signedOutPage() {
   });
 }
 
+function messagePage(text, status) {
+  return html("<p>" + escapeHtml(text) + '</p><p><a href="/">Back to the launcher</a></p>', status || 200);
+}
+
 function redirect(location, extraHeaders) {
   const headers = new Headers({ location, "cache-control": "no-store", "referrer-policy": "no-referrer" });
   if (extraHeaders) for (const [k, v] of Object.entries(extraHeaders)) headers.append(k, v);
   return new Response(null, { status: 303, headers });
+}
+
+function json(obj, status) {
+  return new Response(JSON.stringify(obj), {
+    status: status || 200,
+    headers: { "content-type": "application/json", "cache-control": "no-store" }
+  });
 }
 
 // ---------- key version (sign everyone out) ----------
@@ -165,15 +203,41 @@ export function nextFailRecord(rec, nowS) {
   return { n, last: nowS, until };
 }
 
+// ---------- /go ----------
+async function go(url, deps, live, kv) {
+  const sites = allowedSites(deps.games);
+  const site = url.searchParams.get("game") || "";
+  if (!Object.prototype.hasOwnProperty.call(sites, site)) return messagePage("That game isn't on the launcher.", 404);
+  const origin = destinationOrigin(site, url.searchParams.get("to") || "", live);
+  const path = safePath(url.searchParams.get("path") || "/");
+  if (kv === null) {
+    // Gate off (a preview without the test switch): just open the game.
+    return redirect(origin + path);
+  }
+  const signingKey = deps.env("GATE_SIGNING_KEY");
+  if (!signingKey) return messagePage("Game sign-in isn't set up yet.", 503);
+  const now = nowSec(deps.now());
+  const pass = await signPass(signingKey, { g: site, kv, iat: now, exp: now + PASS_TTL_SEC, jti: randomId(12) });
+  const target = new URL(origin + path);
+  target.searchParams.delete("lp");
+  target.searchParams.set("lp", pass);
+  return redirect(target.toString());
+}
+
 // ---------- main handler ----------
-// deps: { env(name) -> string, store: { get, set, delete } | null, now() -> ms, sleep(ms), ip }
+// deps: { env(name) -> string, store: { get, set, delete } | null, games, now() -> ms, sleep(ms), ip }
 // Returns a Response, or undefined to let the static file through.
 export async function handleLauncher(request, context, deps) {
   const url = new URL(request.url);
   const active = gateActive(context, deps.env);
+  const live = isProductionContext(context);
 
-  if (!active) return undefined;
-  if (isPublicPath(url.pathname)) return undefined;
+  if (!active) {
+    if (url.pathname === "/go") return go(url, deps, live, null);
+    return undefined;
+  }
+  if (isPublicPath(url.pathname) && url.pathname !== "/gate/crypto-check") return undefined;
+  if (url.pathname === "/gate/crypto-check") return json(await cryptoSupport());
   if (url.pathname === "/logout") return signedOutPage();
 
   const password = deps.env("LAUNCHPAD_PASSWORD");
@@ -184,14 +248,18 @@ export async function handleLauncher(request, context, deps) {
   const cookie = await readLauncherCookie(parseCookies(request.headers.get("cookie"))[COOKIE_NAME], password, now);
 
   if (cookie) {
-    if (isPageRequest(request)) {
+    const needsVersion = url.pathname === "/go" || isPageRequest(request);
+    let kv = cookie.kv;
+    if (needsVersion) {
       let current = null;
       try { current = await readKeyVersion(deps.store); } catch (e) { current = null; }
       if (current !== null && cookie.kv < current) {
         // Signed out by a key version bump: ask for the password again.
         return loginPage(here, null, { "set-cookie": clearCookie(COOKIE_NAME) });
       }
+      if (current !== null) kv = current;
     }
+    if (url.pathname === "/go") return go(url, deps, live, kv);
     return undefined;
   }
 

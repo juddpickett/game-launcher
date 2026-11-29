@@ -1,8 +1,9 @@
-// gate v2.0 (launcher v1.3)
-// Launcher password gate, sign-out and slowed wrong guesses.
+// gate v2.0 (launcher v1.4)
+// Launcher password gate, sign-out, slowed wrong guesses, and /go launcher passes.
 // Runs on the live site; on previews only when GATE_TEST_ON_PREVIEW=1 (a preview-only setting).
-// Settings (Netlify, never in this repo): LAUNCHPAD_PASSWORD.
+// Settings (Netlify, never in this repo): LAUNCHPAD_PASSWORD, GATE_SIGNING_KEY.
 import { getStore } from "@netlify/blobs";
+import games from "../../games.json" with { type: "json" };
 import { handleLauncher, storeName, unsetPage } from "../lib/launcher.js";
 import { readEnv } from "../lib/gate-core.js";
 
@@ -19,6 +20,7 @@ export default async (request, context) => {
     return await handleLauncher(request, context, {
       env: readEnv,
       store,
+      games,
       now: () => Date.now(),
       sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
       ip: context && context.ip ? String(context.ip) : ""

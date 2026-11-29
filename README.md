@@ -26,7 +26,7 @@ After every Netlify deploy of a game, also update the launcher:
    netlify deploy --site a746b999-aebf-466c-8a33-91bba2f83b9a --dir . --alias launchpad
 7. Report the launcher link: https://launchpad--game-launchpad-pickett.netlify.app
 
-## Production password (v1.2, extended in v1.3)
+## Production password (v1.2, extended in v1.3 and v1.4)
 
 When the site is published to production, an Edge Function asks for a password. Previews and the launchpad draft stay open (they already require a Netlify login), unless the preview test switch is on. The share image and favicon stay public so a text-message preview can load.
 
@@ -44,12 +44,21 @@ Before deploying from a fresh clone, run `npm ci` once (the gate uses `@netlify/
 - **Preview test switch.** `GATE_TEST_ON_PREVIEW=1`, set for deploy previews and branch deploys only, turns the gate on for a draft. Previews use the store `gate-preview`, so testing never touches the live key version.
 - The cookie format changed, so everyone signs in once after the v1.3 publish.
 
+### What v1.4 adds
+- **`/go?game=<site>`** signs a pass good for 60 seconds and for that one game, then opens it. It only goes to game sites listed in games.json (`site` plus a matching `liveUrl`). On a draft without the test switch, `/go` just opens the game.
+- **Live-tab icons go through `/go`.** Test-tab icons still open the preview directly.
+- **`/gate/crypto-check`** (public) says whether this runtime signs with Ed25519. Check it on the first v1.4 draft. If `ed25519` is false, make the keys with `--alg p256`; no code change.
+- **Key setup script:** `scripts/gate-keys.mjs` makes keys on your computer and writes them straight to Netlify with the Netlify CLI. It never prints a key. See the top of the file.
+- **Master copy of the game gate:** `netlify/lib/gate-core.js`, `netlify/lib/gate-game.js` and `game-gate/` (edge function template and an example config). Each game carries a copy; the `// gate vX.Y` line shows which. `npm test` runs the master tests.
+
 ### Netlify settings (names only; values never go in this repo or a chat)
 
 | Setting | Site | Context | What |
 |---|---|---|---|
 | `LAUNCHPAD_PASSWORD` | launcher | production | the shared password (already set) |
+| `GATE_SIGNING_KEY` | launcher | production | private key for launcher passes (v1.4), from `gate-keys.mjs pair --context production` |
 | `GATE_TEST_ON_PREVIEW` | launcher | deploy-preview, branch-deploy | `1` to test the gate on a draft |
 | `LAUNCHPAD_PASSWORD` (test value) | launcher | deploy-preview, branch-deploy | a test password, different from the live one |
+| `GATE_SIGNING_KEY` (test key) | launcher | deploy-preview, branch-deploy | from `gate-keys.mjs pair --context preview` |
 
 After changing a setting, deploy again (a free draft for preview settings) so the function picks it up. If `LAUNCHPAD_PASSWORD` is missing on production, the gate stays closed.
