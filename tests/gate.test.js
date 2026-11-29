@@ -1,157 +1,226 @@
+// Launcher gate tests (v1.3). Run: npm test   (node --test "tests/*.test.js")
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import {
-  COOKIE_NAME,
-  PUBLIC_PATHS,
-  MAX_AGE_SEC,
-  isProduction,
-  isPublicPath,
-  timingSafeEqualBytes,
-  passwordsMatch,
-  passwordToken,
-  cookieMatches,
-  cookieHeader
+  COOKIE_NAME, PUBLIC_PATHS, MAX_AGE_SEC, isPublicPath, passwordsMatch, makeLauncherCookie, readLauncherCookie
 } from "../netlify/lib/auth.js";
-import gate, { config } from "../netlify/edge-functions/gate.js";
+import {
+  handleLauncher, nextFailRecord, readKeyVersion, storeName,
+  FREE_TRIES, FIRST_WAIT_SEC, MAX_WAIT_SEC
+} from "../netlify/lib/launcher.js";
+import { parseCookies, nowSec } from "../netlify/lib/gate-core.js";
 
-function ctx(deployContext, cookie) {
+const PW = "correct horse battery staple";
+const games = JSON.parse(fs.readFileSync(new URL("../games.json", import.meta.url), "utf8"));
+const T0 = Date.UTC(2026, 10, 29, 12, 0, 0);
+
+function fakeStore(initial, opts) {
+  const m = new Map(Object.entries(initial || {}));
+  const down = opts && opts.down;
   return {
-    deploy: { context: deployContext },
-    cookies: { get: (name) => (name === COOKIE_NAME ? cookie : undefined) }
+    m,
+    async get(k) { if (down) throw new Error("down"); return m.has(k) ? m.get(k) : null; },
+    async set(k, v) { if (down) throw new Error("down"); m.set(k, v); },
+    async delete(k) { if (down) throw new Error("down"); m.delete(k); }
   };
 }
 
-function setEnv(value) {
-  globalThis.Netlify = {
-    env: { get: (key) => (key === "LAUNCHPAD_PASSWORD" ? value : undefined) }
-  };
+function deps(over) {
+  const slept = [];
+  const env = Object.assign({ LAUNCHPAD_PASSWORD: PW }, (over && over.env) || {});
+  return Object.assign({
+    env: (k) => env[k] || "",
+    store: fakeStore(),
+    games,
+    now: () => T0,
+    sleep: async (ms) => { slept.push(ms); },
+    ip: "203.0.113.9",
+    slept
+  }, over || {}, { env: (k) => env[k] || "" });
 }
 
-test("isProduction uses context.deploy.context", () => {
-  assert.equal(isProduction({ deploy: { context: "production" } }), true);
-  assert.equal(isProduction({ deploy: { context: "deploy-preview" } }), false);
-  assert.equal(isProduction({ deploy: { context: "branch-deploy" } }), false);
-  assert.equal(isProduction({ deploy: { context: "dev" } }), false);
-  assert.equal(isProduction({}), false);
-  assert.equal(isProduction(null), false);
-});
+const prod = { deploy: { context: "production" } };
+const preview = { deploy: { context: "deploy-preview" } };
 
-test("public paths are only the image and favicon", () => {
-  assert.equal(isPublicPath("/img/og-image.png"), true);
-  assert.equal(isPublicPath("/favicon.svg"), true);
+function req(path, opts) {
+  opts = opts || {};
+  const headers = new Headers(opts.headers || {});
+  if (opts.page !== false && !headers.has("sec-fetch-dest")) headers.set("sec-fetch-dest", "document");
+  if (opts.cookie) headers.set("cookie", opts.cookie);
+  const init = { method: opts.method || "GET", headers };
+  if (opts.form) {
+    headers.set("content-type", "application/x-www-form-urlencoded");
+    init.body = new URLSearchParams(opts.form).toString();
+  }
+  return new Request("https://game-launchpad-pickett.netlify.app" + path, init);
+}
+
+async function signedInCookie(kv, iatMs) {
+  return COOKIE_NAME + "=" + (await makeLauncherCookie(PW, kv, nowSec(iatMs === undefined ? T0 : iatMs)));
+}
+
+test("public paths: share image, favicon, version endpoint, crypto check", () => {
+  assert.deepEqual(PUBLIC_PATHS, ["/img/og-image.png", "/favicon.svg", "/gate/version", "/gate/crypto-check"]);
   assert.equal(isPublicPath("/"), false);
   assert.equal(isPublicPath("/games.json"), false);
-  assert.equal(isPublicPath("/index.html"), false);
-  assert.deepEqual(PUBLIC_PATHS, ["/img/og-image.png", "/favicon.svg"]);
 });
 
-test("timingSafeEqualBytes is constant-length-tolerant and exact", () => {
-  assert.equal(timingSafeEqualBytes(Uint8Array.of(1, 2, 3), Uint8Array.of(1, 2, 3)), true);
-  assert.equal(timingSafeEqualBytes(Uint8Array.of(1, 2, 3), Uint8Array.of(1, 2, 4)), false);
-  assert.equal(timingSafeEqualBytes(Uint8Array.of(1, 2), Uint8Array.of(1, 2, 3)), false);
+test("passwordsMatch only for the same non-empty password", async () => {
+  assert.equal(await passwordsMatch(PW, PW), true);
+  assert.equal(await passwordsMatch(PW + "x", PW), false);
+  assert.equal(await passwordsMatch("", PW), false);
+  assert.equal(await passwordsMatch(PW, ""), false);
 });
 
-test("passwordsMatch is true only for the same non-empty password", async () => {
-  assert.equal(await passwordsMatch("secret-ok", "secret-ok"), true);
-  assert.equal(await passwordsMatch("secret-ok", "secret-no"), false);
-  assert.equal(await passwordsMatch("", "secret-ok"), false);
-  assert.equal(await passwordsMatch("secret-ok", ""), false);
-  assert.equal(await passwordsMatch("", ""), false);
-});
-
-test("cookie holds an HMAC token, not the password", async () => {
-  const token = await passwordToken("secret-ok");
-  assert.equal(token.includes("secret-ok"), false);
-  assert.equal(token.length, 64);
-  assert.match(token, /^[0-9a-f]+$/);
-  assert.equal(await cookieMatches(token, "secret-ok"), true);
-  assert.equal(await cookieMatches(token, "secret-no"), false);
-  assert.equal(await cookieMatches("zz", "secret-ok"), false);
-  const header = cookieHeader(token);
-  assert.match(header, new RegExp("^" + COOKIE_NAME + "=" + token));
-  assert.match(header, /HttpOnly/);
-  assert.match(header, /Secure/);
-  assert.match(header, /SameSite=Lax/);
-  assert.match(header, /Path=\//);
-  assert.match(header, new RegExp("Max-Age=" + MAX_AGE_SEC));
+test("launcher cookie carries the key version, not the password, and lasts 30 days", async () => {
+  const c = await makeLauncherCookie(PW, 3, 1000);
+  assert.equal(c.includes(PW), false);
+  assert.deepEqual(await readLauncherCookie(c, PW, 1000), { kv: 3, iat: 1000 });
+  assert.equal(await readLauncherCookie(c, "other password", 1000), null);
+  assert.equal(await readLauncherCookie(c, PW, 1000 + MAX_AGE_SEC + 1), null);
   assert.equal(MAX_AGE_SEC, 60 * 60 * 24 * 30);
 });
 
-test("gate bypasses non-production deploys even without a password", async () => {
-  setEnv(undefined);
-  assert.equal(await gate(new Request("https://example.com/"), ctx("deploy-preview")), undefined);
-  assert.equal(await gate(new Request("https://example.com/"), ctx("branch-deploy")), undefined);
-  assert.equal(await gate(new Request("https://example.com/"), ctx("dev")), undefined);
+test("gate is off on previews without the test switch", async () => {
+  assert.equal(await handleLauncher(req("/"), preview, deps({ env: { LAUNCHPAD_PASSWORD: "" } })), undefined);
 });
 
-test("gate fails closed on production when the env var is unset", async () => {
-  setEnv(undefined);
-  const res = await gate(new Request("https://example.com/"), ctx("production"));
-  assert.equal(res.status, 403);
-  const body = await res.text();
-  assert.match(body, /isn&#39;t set up yet/);
-  assert.doesNotMatch(body, /name="password"/);
-  assert.match(body, /property="og:image"/);
-  assert.match(body, /https:\/\/game-launchpad-pickett\.netlify\.app\/img\/og-image\.png/);
-  assert.match(body, /name="twitter:card" content="summary_large_image"/);
-  assert.match(body, /rel="icon" href="\/favicon\.svg"/);
-  assert.match(body, /name="robots" content="noindex"/);
+test("test switch turns the gate on for a preview", async () => {
+  const r = await handleLauncher(req("/"), preview, deps({ env: { GATE_TEST_ON_PREVIEW: "1" } }));
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /type="password"/);
 });
 
-test("production without a cookie shows a login page that still has share tags", async () => {
-  setEnv("secret-ok");
-  const res = await gate(new Request("https://example.com/"), ctx("production"));
-  assert.equal(res.status, 200);
-  const body = await res.text();
-  assert.match(body, /name="password"/);
-  assert.match(body, /property="og:title" content="Game Launchpad"/);
-  assert.match(body, /og:image" content="https:\/\/game-launchpad-pickett\.netlify\.app\/img\/og-image\.png"/);
-  assert.match(body, /name="robots" content="noindex"/);
+test("preview and live use different stores", () => {
+  assert.equal(storeName(prod), "gate");
+  assert.equal(storeName(preview), "gate-preview");
 });
 
-test("a correct POST sets the HMAC cookie and redirects", async () => {
-  setEnv("secret-ok");
-  const res = await gate(
-    new Request("https://example.com/", {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: "password=" + encodeURIComponent("secret-ok")
-    }),
-    ctx("production")
-  );
-  assert.equal(res.status, 303);
-  assert.equal(res.headers.get("Location"), "/");
-  const setCookie = res.headers.get("Set-Cookie");
-  assert.match(setCookie, new RegExp("^" + COOKIE_NAME + "="));
-  assert.equal(setCookie.includes("secret-ok"), false);
-  const token = setCookie.split(";")[0].split("=")[1];
-  assert.equal(await cookieMatches(token, "secret-ok"), true);
+test("missing password keeps the live site locked", async () => {
+  const r = await handleLauncher(req("/"), prod, deps({ env: { LAUNCHPAD_PASSWORD: "" } }));
+  assert.equal(r.status, 403);
 });
 
-test("a wrong POST does not set a cookie", async () => {
-  setEnv("secret-ok");
-  const res = await gate(
-    new Request("https://example.com/", {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: "password=" + encodeURIComponent("nope")
-    }),
-    ctx("production")
-  );
-  assert.equal(res.status, 200);
-  assert.equal(res.headers.get("Set-Cookie"), null);
-  assert.match(await res.text(), /didn&#39;t work/);
+test("login page keeps its share tags and is not cached", async () => {
+  const r = await handleLauncher(req("/"), prod, deps());
+  const body = await r.text();
+  assert.match(body, /og:image/);
+  assert.equal(r.headers.get("cache-control"), "no-store");
 });
 
-test("a valid cookie bypasses the gate on production", async () => {
-  setEnv("secret-ok");
-  const token = await passwordToken("secret-ok");
-  const res = await gate(new Request("https://example.com/games.json"), ctx("production", token));
-  assert.equal(res, undefined);
+test("right password sets a cookie with the current key version and returns to the same page", async () => {
+  const d = deps({ store: fakeStore({ "key-version": "4" }) });
+  const r = await handleLauncher(req("/go?game=word-duel-47c7fc&path=%2F", { method: "POST", form: { password: PW } }), prod, d);
+  assert.equal(r.status, 303);
+  assert.equal(r.headers.get("location"), "/go?game=word-duel-47c7fc&path=%2F");
+  const sc = r.headers.get("set-cookie");
+  assert.match(sc, new RegExp("^" + COOKIE_NAME + "="));
+  assert.match(sc, /HttpOnly/); assert.match(sc, /Secure/); assert.match(sc, /SameSite=Lax/); assert.match(sc, /Path=\//);
+  assert.match(sc, new RegExp("Max-Age=" + MAX_AGE_SEC));
+  const val = parseCookies(sc.split(";")[0])[COOKIE_NAME];
+  assert.equal((await readLauncherCookie(val, PW, nowSec(T0))).kv, 4);
 });
 
-test("edge function config covers all paths except the public assets", () => {
-  assert.equal(config.path, "/*");
-  assert.deepEqual(config.excludedPath, ["/img/og-image.png", "/favicon.svg"]);
-  assert.equal(config.onError, "fail");
+test("bounce back goes only to a path on the same site", async () => {
+  const r = await handleLauncher(new Request("https://game-launchpad-pickett.netlify.app//evil.example/x", {
+    method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", "sec-fetch-dest": "document" },
+    body: "password=" + encodeURIComponent(PW)
+  }), prod, deps());
+  assert.equal(r.headers.get("location"), "/");
+});
+
+test("wrong password: no cookie, a short wait, and the try is counted", async () => {
+  const d = deps();
+  const r = await handleLauncher(req("/", { method: "POST", form: { password: "nope" } }), prod, d);
+  assert.equal(r.headers.get("set-cookie"), null);
+  assert.match(await r.text(), /didn&#39;t work/);
+  assert.deepEqual(d.slept, [1000]);
+  const keys = [...d.store.m.keys()].filter((k) => k.startsWith("fails/"));
+  assert.equal(keys.length, 1);
+  assert.equal(keys[0].includes("203.0.113.9"), false, "the store never holds the raw IP");
+});
+
+test("after 5 wrong tries the next tries wait, doubling, capped at 15 minutes", () => {
+  let rec = null;
+  const now = 1000;
+  for (let i = 1; i < FREE_TRIES; i++) { rec = nextFailRecord(rec, now); assert.equal(rec.until, 0); }
+  rec = nextFailRecord(rec, now); assert.equal(rec.until, now + FIRST_WAIT_SEC);
+  rec = nextFailRecord(rec, now); assert.equal(rec.until, now + FIRST_WAIT_SEC * 2);
+  for (let i = 0; i < 20; i++) rec = nextFailRecord(rec, now);
+  assert.equal(rec.until, now + MAX_WAIT_SEC);
+  // forgotten after 15 quiet minutes
+  assert.equal(nextFailRecord(rec, now + 16 * 60).n, 1);
+});
+
+test("during a wait the password is not checked, even when right", async () => {
+  const d = deps();
+  for (let i = 0; i < FREE_TRIES; i++) await handleLauncher(req("/", { method: "POST", form: { password: "nope" } }), prod, d);
+  const r = await handleLauncher(req("/", { method: "POST", form: { password: PW } }), prod, d);
+  assert.equal(r.status, 429);
+  assert.equal(r.headers.get("set-cookie"), null);
+});
+
+test("the wait ends on its own (slow down, never lock out)", async () => {
+  const d = deps();
+  for (let i = 0; i < FREE_TRIES; i++) await handleLauncher(req("/", { method: "POST", form: { password: "nope" } }), prod, d);
+  const later = deps({ store: d.store, now: () => T0 + (FIRST_WAIT_SEC + 1) * 1000 });
+  const r = await handleLauncher(req("/", { method: "POST", form: { password: PW } }), prod, later);
+  assert.equal(r.status, 303);
+});
+
+test("store down: tries are slowed but the password is still checked", async () => {
+  const d = deps({ store: fakeStore({}, { down: true }) });
+  const bad = await handleLauncher(req("/", { method: "POST", form: { password: "nope" } }), prod, d);
+  assert.equal(bad.headers.get("set-cookie"), null);
+  assert.ok(d.slept.includes(2000));
+  const good = await handleLauncher(req("/", { method: "POST", form: { password: PW } }), prod, d);
+  assert.equal(good.headers.get("set-cookie"), null, "no cookie without a key version");
+  assert.match(await good.text(), /isn&#39;t working right now/);
+});
+
+test("a valid cookie lets the page through", async () => {
+  const r = await handleLauncher(req("/", { cookie: await signedInCookie(1) }), prod, deps());
+  assert.equal(r, undefined);
+});
+
+test("an old key version is turned away on page open", async () => {
+  const d = deps({ store: fakeStore({ "key-version": "2" }) });
+  const r = await handleLauncher(req("/", { cookie: await signedInCookie(1) }), prod, d);
+  assert.match(await r.text(), /type="password"/);
+  assert.match(r.headers.get("set-cookie"), /Max-Age=0/);
+});
+
+test("file requests don't read the key version", async () => {
+  let reads = 0;
+  const store = fakeStore({ "key-version": "9" });
+  const counting = { get: async (k) => { reads++; return store.get(k); }, set: store.set, delete: store.delete };
+  const r = await handleLauncher(req("/games.json", { page: false, cookie: await signedInCookie(1) }), prod, deps({ store: counting }));
+  assert.equal(r, undefined);
+  assert.equal(reads, 0);
+});
+
+test("/logout clears the cookie", async () => {
+  const r = await handleLauncher(req("/logout"), prod, deps());
+  assert.match(r.headers.get("set-cookie"), new RegExp("^" + COOKIE_NAME + "=; .*Max-Age=0"));
+  assert.match(await r.text(), /signed out/);
+});
+
+test("key version defaults to 1 and rejects junk", async () => {
+  assert.equal(await readKeyVersion(fakeStore()), 1);
+  assert.equal(await readKeyVersion(fakeStore({ "key-version": " 7\n" })), 7);
+  await assert.rejects(readKeyVersion(fakeStore({ "key-version": "x" })));
+  await assert.rejects(readKeyVersion(null));
+});
+
+test("edge function config matches netlify.toml and covers everything but public files", () => {
+  const src = fs.readFileSync(new URL("../netlify/edge-functions/gate.js", import.meta.url), "utf8");
+  const toml = fs.readFileSync(new URL("../netlify.toml", import.meta.url), "utf8");
+  const list = '["/img/og-image.png", "/favicon.svg", "/gate/version"]';
+  assert.ok(src.includes('path: "/*"'));
+  assert.ok(src.includes("excludedPath: " + list));
+  assert.ok(toml.includes("excludedPath = " + list));
+  assert.ok(!/cache:\s*"manual"/.test(src), "the gate must never use edge caching");
+  const v = fs.readFileSync(new URL("../netlify/edge-functions/gate-version.js", import.meta.url), "utf8");
+  assert.ok(v.includes('cache: "manual"') && v.includes("s-maxage=300"));
 });

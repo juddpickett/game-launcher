@@ -1,76 +1,55 @@
-// Shared helpers for the production password gate. No secrets live in this file.
-export const COOKIE_NAME = "__Host-launchpad";
-export const TOKEN_MESSAGE = "game-launchpad-auth-v1";
-export const MAX_AGE_SEC = 60 * 60 * 24 * 30;
-export const PUBLIC_PATHS = ["/img/og-image.png", "/favicon.svg"];
+// Launcher sign-in helpers (v1.3). No secrets live in this file.
+// The launcher's own cookie is signed with the password itself, so changing the
+// password signs everyone out of the launcher. It also carries the key version.
+import { hmacSign, hmacVerify, timingSafeEqualBytes, SIGN_IN_SEC } from "./gate-core.js";
 
-export function isProduction(context) {
-  return context != null && context.deploy != null && context.deploy.context === "production";
-}
+export const COOKIE_NAME = "__Host-launchpad";
+export const MAX_AGE_SEC = SIGN_IN_SEC;
+export const PUBLIC_PATHS = ["/img/og-image.png", "/favicon.svg", "/gate/version", "/gate/crypto-check"];
+const COOKIE_LABEL = "launchpad-cookie-v2";
+const PW_LABEL = "launchpad-password-check";
 
 export function isPublicPath(pathname) {
   return PUBLIC_PATHS.indexOf(pathname) !== -1;
 }
 
-export function timingSafeEqualBytes(a, b) {
-  const len = Math.max(a.length, b.length);
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < len; i++) {
-    diff |= (a[i] || 0) ^ (b[i] || 0);
-  }
-  return diff === 0;
-}
-
-export async function tokenBytes(password) {
+async function pwBytes(password) {
   const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    enc.encode(password),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
-  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(TOKEN_MESSAGE));
-  return new Uint8Array(sig);
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(PW_LABEL)));
 }
 
-export function bytesToHex(bytes) {
-  let out = "";
-  for (let i = 0; i < bytes.length; i++) out += bytes[i].toString(16).padStart(2, "0");
-  return out;
-}
-
-export function hexToBytes(hex) {
-  if (typeof hex !== "string" || hex.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(hex)) return null;
-  const out = new Uint8Array(hex.length / 2);
-  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-  return out;
-}
-
-export async function passwordToken(password) {
-  return bytesToHex(await tokenBytes(password));
-}
-
+// Constant-time password check (both sides are hashed to the same length first).
 export async function passwordsMatch(submitted, expected) {
   if (typeof submitted !== "string" || typeof expected !== "string") return false;
-  if (submitted.length === 0 || expected.length === 0) return false;
-  const a = await tokenBytes(submitted);
-  const b = await tokenBytes(expected);
-  return timingSafeEqualBytes(a, b);
+  if (submitted.length === 0 || expected.length === 0 || submitted.length > 512) return false;
+  return timingSafeEqualBytes(await pwBytes(submitted), await pwBytes(expected));
 }
 
-export async function cookieMatches(cookieValue, expectedPassword) {
-  if (typeof cookieValue !== "string" || typeof expectedPassword !== "string" || expectedPassword.length === 0) return false;
-  const got = hexToBytes(cookieValue);
-  if (!got) return false;
-  const expected = await tokenBytes(expectedPassword);
-  return timingSafeEqualBytes(got, expected);
+// hmacSign needs a key of 16+ characters; prefix the password so short ones still work.
+function passwordKey(password) {
+  return "launchpad-v2:" + password;
 }
 
-export function cookieHeader(token) {
-  return (
-    COOKIE_NAME + "=" + token +
-    "; Path=/; Max-Age=" + MAX_AGE_SEC +
-    "; HttpOnly; Secure; SameSite=Lax"
-  );
+// Cookie body: { kv, iat }. Valid for 30 days from sign-in. Holds no password.
+export async function makeLauncherCookie(password, kv, iatSec) {
+  return hmacSign(passwordKey(password), COOKIE_LABEL, { kv, iat: iatSec });
+}
+
+export async function readLauncherCookie(value, password, nowS) {
+  if (!value || !password) return null;
+  const body = await hmacVerify(passwordKey(password), COOKIE_LABEL, value);
+  if (!body || !Number.isInteger(body.kv) || !Number.isInteger(body.iat)) return null;
+  if (body.iat > nowS + 60 || nowS - body.iat > MAX_AGE_SEC) return null;
+  return body;
+}
+
+// Wrong-guess record key: an HMAC of the IP, so the store never holds raw addresses.
+export async function guessKey(password, ip) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(passwordKey(password)), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode("guess|" + (ip || "unknown"))));
+  let hex = "";
+  for (let i = 0; i < 16; i++) hex += sig[i].toString(16).padStart(2, "0");
+  return "fails/" + hex;
 }

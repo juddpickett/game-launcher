@@ -1,7 +1,13 @@
 # Edge function source lives in netlify/edge-functions, outside the
 # files published as the site. Static files are at the repo root and
 # are passed to `netlify deploy --dir`.
+# Keep these paths the same as the config in each edge function file.
 [[edge_functions]]
   function = "gate"
   path = "/*"
-  excludedPath = ["/img/og-image.png", "/favicon.svg"]
+  excludedPath = ["/img/og-image.png", "/favicon.svg", "/gate/version"]
+
+[[edge_functions]]
+  function = "gate-version"
+  path = "/gate/version"
+  cache = "manual"
