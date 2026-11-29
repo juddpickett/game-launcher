@@ -25,3 +25,9 @@ After every Netlify deploy of a game, also update the launcher:
 6. Redeploy the launcher as a draft, never with --prod:
    netlify deploy --site a746b999-aebf-466c-8a33-91bba2f83b9a --dir . --alias launchpad
 7. Report the launcher link: https://launchpad--game-launchpad-pickett.netlify.app
+
+## Production password (v1.2)
+
+When the site is published to production, an Edge Function asks for a password. Previews and the launchpad draft stay open (they already require a Netlify login). The share image and favicon stay public so a text-message preview can load.
+
+Set the password in the Netlify UI or CLI as `LAUNCHPAD_PASSWORD` for the production context only. Never put it in this repo. After changing the variable, deploy again so the function picks it up. If the variable is missing on production, the gate stays closed.

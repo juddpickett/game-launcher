@@ -1,0 +1,7 @@
+# Edge function source lives in netlify/edge-functions, outside the
+# files published as the site. Static files are at the repo root and
+# are passed to `netlify deploy --dir`.
+[[edge_functions]]
+  function = "gate"
+  path = "/*"
+  excludedPath = ["/img/og-image.png", "/favicon.svg"]
