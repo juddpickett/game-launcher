@@ -7,6 +7,6 @@
     { "id": "scroll"    , "name": "Scroll Road"   , "site": "scroll-road-pickett"  , "liveUrl": "https://scroll-road-pickett.netlify.app/"      , "testUrl": "https://6b0c9d8c438a6557f9d7a238--scroll-road-pickett.netlify.app", "testBuild": "v0.4.1", "testDate": "2026-11-29" },
     { "id": "mischief"  , "name": "Mini Mischief" , "site": "mini-mischief"        , "liveUrl": "https://mini-mischief.netlify.app/"            , "testUrl": "https://6aebab4570368f3a8a3652d9--mini-mischief.netlify.app", "testBuild": "l9i", "testDate": "2026-11-04" },
     { "id": "reversal"  , "name": "Reversal"      , "site": "reversal-othel-game"  , "liveUrl": "https://reversal-othel-game.netlify.app/"      , "testUrl": "https://6b0e1c0a8b639087a1436785--reversal-othel-game.netlify.app", "testBuild": "v1.5.0", "testDate": "2026-11-30" },
-    { "id": "liquid"    , "name": "Liquid Sort"   , "site": "liquid-sort-game"     , "liveUrl": "https://liquid-sort-game.netlify.app/"         , "testUrl": null, "testBuild": null, "testDate": null }
+    { "id": "liquid"    , "name": "Liquid Sort"   , "site": "liquid-sort-game"     , "liveUrl": "https://liquid-sort-game.netlify.app/"         , "testUrl": "https://6b0e25dc6641081d696d2bae--liquid-sort-game.netlify.app", "testBuild": "af48139", "testDate": "2026-11-30" }
   ]
 }
