@@ -11,6 +11,7 @@
     { "id": "reversal-gold", "name": "Reversal Gold", "site": "reversal-gold-pickett", "liveUrl": "https://reversal-gold-pickett.netlify.app/"     , "testUrl": "https://6b0ec29726f03915b397ab61--reversal-gold-pickett.netlify.app", "testBuild": "v0.2.2", "testDate": "2026-12-01" },
     { "id": "liquid"    , "name": "Liquid Sort"   , "site": "liquid-sort-game"     , "liveUrl": "https://liquid-sort-game.netlify.app/"         , "testUrl": "https://6b0e40ecf5e1fb80525a72c5--liquid-sort-game.netlify.app", "testBuild": "v1.2.0", "testDate": "2026-11-30" },
     { "id": "liquid-bible", "name": "Liquid Sort Bible", "site": "liquid-sort-bible-pickett", "liveUrl": "https://liquid-sort-bible-pickett.netlify.app/", "testUrl": "https://6b0f1bd69f66f13017d36bad--liquid-sort-bible-pickett.netlify.app", "testBuild": "v1.3.0", "testDate": "2026-12-01" },
-    { "id": "sower"     , "name": "Sower"         , "site": "sower-pickett"        , "liveUrl": "https://sower-pickett.netlify.app/"           , "testUrl": "https://6b0f1e7403659601082349a9--sower-pickett.netlify.app", "testBuild": "Lost Sheep v1.0", "testDate": "2026-12-01" }
+    { "id": "sower"     , "name": "Sower"         , "site": "sower-pickett"        , "liveUrl": "https://sower-pickett.netlify.app/"           , "testUrl": "https://6b0e3a29bd8801490dc85ef4--sower-pickett.netlify.app", "testBuild": "v4.0", "testDate": "2026-11-30" },
+    { "id": "lost-sheep", "name": "Lost Sheep"    , "site": "sower-pickett"        , "liveUrl": null                                           , "testUrl": "https://6b0f1e7403659601082349a9--sower-pickett.netlify.app/lost-sheep/", "testBuild": "Lost Sheep v1.0", "testDate": "2026-12-01" }
   ]
 }
