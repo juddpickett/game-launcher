@@ -1,0 +1,127 @@
+// scripts/build-arcade.mjs: copies each game into its folder, fixes root addresses, and stops on problems.
+// Uses small made-up game repos in a temp folder (no GitHub access needed). Run: npm test
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { build, rootAddresses, localLinks, prefixHeaders } from "../scripts/build-arcade.mjs";
+
+function write(root, files) {
+  for (const [rel, text] of Object.entries(files)) {
+    const p = path.join(root, rel);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, text);
+  }
+}
+
+function fixture(over) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "arcade-"));
+  const src = path.join(tmp, "src");
+  write(path.join(src, "alpha"), Object.assign({
+    "package.json": '{"version":"1.2.3"}',
+    "README.md": "not published",
+    "site/index.html": '<!doctype html><link rel="stylesheet" href="css/a.css"><script src="js/app.js"></script><img src="img/logo.png">',
+    "site/css/a.css": "body{background:url(../img/bg.png)} .x{background:url(\"data:image/svg+xml,<svg fill='url(%23g)'/>\")}",
+    "site/img/logo.png": "png", "site/img/bg.png": "png",
+    "site/js/app.js": "fetch('/gate/room-pass?room=' + code); var u = 'https://unpkg.com/x.js';",
+    "site/_headers": "/*\n  Content-Security-Policy: script-src 'self'",
+    "site/NOTES.md": "not published",
+    "netlify/functions/api.mjs": "import { functionAllowed } from '../lib/gate-game.js';\nimport { readEnv } from '../lib/gate-core.js';\nimport cfg from '../lib/gate-config.js';\nexport default async (req, context) => { if (!(await functionAllowed(req, context, cfg, readEnv))) return new Response('no', { status: 401 }); const u = new URL(req.url); return new Response(u.pathname + '|' + new URL('/words.txt', u.origin).pathname); };\nexport const config = { path: '/api/*' };\n",
+    "netlify/lib/gate-game.js": "old gate", "netlify/lib/helper.mjs": "export const x = 1;"
+  }, (over && over.alpha) || {}));
+  write(path.join(src, "beta"), Object.assign({
+    "index.html": '<!doctype html><script src="js/b.js"></script><a href="level2/index.html">next</a>',
+    "js/b.js": "localStorage.setItem('beta', 1);",
+    "level2/index.html": '<!doctype html><script src="../js/b.js"></script>',
+    "level2/SPEC.md": "no",
+    "prototypes/old.html": "not included",
+    "tests/t.js": "no"
+  }, (over && over.beta) || {}));
+  const manifest = {
+    games: [
+      { slug: "alpha", name: "Alpha", repo: "alpha", ref: "main", dir: "site", rooms: true, roomRe: "^[A-Z]{5}$", api: { paths: ["/api/*"] },
+        fixes: [
+          { file: "js/app.js", from: "fetch('/gate/room-pass?room=", to: "fetch('gate/room-pass?room=", count: 1 },
+          { file: "@api", from: "new URL('/words.txt', u.origin)", to: "new URL('/alpha/words.txt', u.origin)", count: 1 }
+        ] },
+      { slug: "beta", name: "Beta", repo: "beta", ref: "main", dir: "", include: ["index.html", "js", "level2"], rooms: false, roomRe: "^$" }
+    ]
+  };
+  if (over && over.manifest) over.manifest(manifest);
+  const mf = path.join(tmp, "arcade.json");
+  fs.writeFileSync(mf, JSON.stringify(manifest));
+  return { tmp, src, mf, out: path.join(tmp, "build") };
+}
+
+test("builds each game into its folder, without docs, tests or the old gate, with fixes applied", async () => {
+  const f = fixture();
+  const res = build({ src: f.src, out: f.out, manifest: f.mf, cache: path.join(f.tmp, "cache") });
+  assert.deepEqual(res.problems, []);
+  const site = path.join(f.out, "site");
+  for (const p of ["alpha/index.html", "alpha/css/a.css", "alpha/img/bg.png", "alpha/js/app.js", "beta/index.html", "beta/js/b.js", "beta/level2/index.html", "index.html", "games.json", "arcade-build.json"]) {
+    assert.ok(fs.existsSync(path.join(site, p)), p);
+  }
+  for (const p of ["alpha/NOTES.md", "alpha/_headers", "beta/level2/SPEC.md", "beta/prototypes", "beta/tests"]) assert.ok(!fs.existsSync(path.join(site, p)), p);
+  assert.match(fs.readFileSync(path.join(site, "alpha/js/app.js"), "utf8"), /fetch\('gate\/room-pass\?room='/);
+  assert.equal(fs.readFileSync(path.join(site, "_headers"), "utf8").includes("/alpha/*\n  Content-Security-Policy: script-src 'self'"), true);
+  const info = JSON.parse(fs.readFileSync(path.join(site, "arcade-build.json"), "utf8"));
+  assert.deepEqual(info.games.map((g) => [g.slug, g.version]), [["alpha", "1.2.3"], ["beta", ""]]);
+  // the launcher's own gate and the site settings come along
+  assert.ok(fs.existsSync(path.join(f.out, "netlify/edge-functions/gate.js")));
+  assert.ok(fs.existsSync(path.join(f.out, "arcade.json")));
+  assert.match(fs.readFileSync(path.join(f.out, "netlify.toml"), "utf8"), /directory = "netlify\/functions"/);
+});
+
+test("a game's function answers at /<game>/api/..., sees its old address, and checks the launcher's cookies", async () => {
+  const f = fixture();
+  build({ src: f.src, out: f.out, manifest: f.mf, cache: path.join(f.tmp, "cache") });
+  const wrapper = path.join(f.out, "netlify/functions/alpha-api.mjs");
+  const mod = await import(wrapper);
+  assert.deepEqual(mod.config, { path: ["/alpha/api/*"] });
+  const open = await mod.default(new Request("https://x.netlify.app/alpha/api/check?w=A"), { deploy: { context: "deploy-preview" } });
+  assert.equal(await open.text(), "/api/check|/alpha/words.txt");
+  const live = await mod.default(new Request("https://x.netlify.app/alpha/api/check"), { deploy: { context: "production" } });
+  assert.equal(live.status, 401);
+  const lib = path.join(f.out, "netlify/games/alpha/lib");
+  assert.ok(fs.existsSync(path.join(lib, "helper.mjs")));
+  assert.doesNotMatch(fs.readFileSync(path.join(lib, "gate-game.js"), "utf8"), /old gate/);
+});
+
+test("stops on a missing linked file, an address at the site root, or a fix that no longer matches", () => {
+  const f = fixture({
+    alpha: { "site/js/app.js": "fetch('/gate/room-pass?room=' + c); fetch('/gate/room-pass?room=' + d);" },
+    beta: { "index.html": '<!doctype html><script src="js/b.js"></script><img src="art/missing.png"><img src="/abs.png">' }
+  });
+  const res = build({ src: f.src, out: f.out, manifest: f.mf, cache: path.join(f.tmp, "cache") });
+  const all = res.problems.join("\n");
+  assert.match(all, /alpha: fix in js\/app\.js expected .* 1 time\(s\), found 2/);
+  assert.match(all, /beta: .*links to a missing file: art\/missing\.png/);
+  assert.match(all, /beta: beta\/index\.html:1 an attribute that starts at the site root/);
+});
+
+test("stops when an include is missing or a game has no index.html", () => {
+  const f = fixture({ manifest: (m) => { m.games[1].include.push("audio"); m.games[0].dir = "nothere"; } });
+  assert.throws(() => build({ src: f.src, out: f.out, manifest: f.mf }), /ENOENT|no such file/);
+  const g = fixture({ manifest: (m) => { m.games[1].include = ["js"]; m.games[1].include.push("audio"); } });
+  const res = build({ src: g.src, out: g.out, manifest: g.mf });
+  assert.match(res.problems.join("\n"), /beta: "audio" \(in include\) is missing/);
+  assert.match(res.problems.join("\n"), /beta: no index\.html/);
+});
+
+test("root-address and link finders", () => {
+  assert.deepEqual(rootAddresses("fetch('api/x'); src=\"js/a.js\" href='//cdn.x/y' url(img/a.png)"), []);
+  const hits = rootAddresses("fetch('/api/x')\n<img src=\"/a.png\">\nurl(/b.png)\nvar s = '/gate/room-pass';\nlocation.href = '/home';");
+  assert.equal(hits.length, 7); // fetch(/api) and location.href each match two patterns: flagged twice, never missed
+  assert.deepEqual(localLinks('<script src="a.js?v=2"></script><a href="https://x.y/z">x</a><a href="#top">t</a><img src="data:image/png;base64,AA"><link href="c/d.css">', "html"), ["a.js", "c/d.css"]);
+  assert.deepEqual(localLinks("a{background:url('../i/x.png')} b{fill:url(%23g)}", "css"), ["../i/x.png"]);
+  assert.equal(prefixHeaders("/*\n  Cache-Control: no-cache\n/js/*\n  X: y", "game"), "/game/*\n  Cache-Control: no-cache\n/game/js/*\n  X: y");
+});
+
+test("the real arcade.json: every game's files would be copied from a folder that exists in its repo layout", () => {
+  const m = JSON.parse(fs.readFileSync(new URL("../arcade.json", import.meta.url), "utf8"));
+  for (const g of m.games) {
+    assert.ok(g.dir === "" ? Array.isArray(g.include) && g.include.indexOf("index.html") !== -1 : !g.include, g.slug + ": root games list what to include; folder games copy the folder");
+    if (g.api) assert.ok(g.api.paths.every((p) => p.indexOf("/api/") === 0), g.slug);
+  }
+});
