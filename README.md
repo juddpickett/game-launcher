@@ -76,7 +76,7 @@ address the game uses that starts at the site root. Game code should use relativ
 
 When the site is published to production, an Edge Function asks for a password. Previews and the launchpad draft stay open (they already require a Netlify login), unless the preview test switch is on. The share image and favicon stay public so a text-message preview can load.
 
-Before deploying from a fresh clone, run `npm ci` once (the gate uses `@netlify/blobs`). Tests: `npm test`.
+Before deploying from a fresh clone, run `npm ci` once (the gate uses `@netlify/blobs`). Tests: `npm test`. GitHub runs the same tests on every pull request and on main (check **tests**, `.github/workflows/tests.yml`); merge only when it's green. It never deploys.
 
 ### What v1.3 adds
 - **Slowed wrong guesses.** After 5 wrong tries from one connection in 15 minutes, each try has to wait (30 s, then doubling, never more than 15 min). Every wrong try also waits 1 s. Counts live in this site's Netlify Blobs store `gate`, keyed by a hash of the IP (never the raw IP). If Blobs can't be read, every try waits 2 s and the password is still checked.
