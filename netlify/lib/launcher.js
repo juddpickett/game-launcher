@@ -25,7 +25,7 @@ import {
   cryptoSupport,
   escapeHtml
 } from "./gate-core.js";
-import { gameForPath, signedInGame, guestGame, redirectRes, clearRoomCookie } from "./arcade.js";
+import { gameForPath, signedInGame, guestGame, redirectRes, clearRoomCookie, notLivePage } from "./arcade.js";
 
 export const KEY_VERSION_KEY = "key-version";
 export const FAIL_WINDOW_SEC = 15 * 60;   // wrong guesses older than this are forgotten
@@ -237,6 +237,8 @@ export async function handleLauncher(request, context, deps) {
   const hit = gameForPath(deps.arcade, url.pathname);
   // "/word-duel" -> "/word-duel/" so the game's own (relative) file addresses work.
   if (hit && hit.bare) return redirectRes("/" + hit.game.slug + "/" + url.search);
+  // A game not marked live in arcade.json: closed on the live site, even if its files were deployed.
+  if (hit && !hit.game.live && live) return notLivePage(hit.game);
 
   if (!active) {
     if (url.pathname === "/go") return go(url, deps, live, null);

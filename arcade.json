@@ -1,8 +1,8 @@
 {
-  "note": "One Netlify site (the launcher's) serves the launcher at / and every game in its own folder. scripts/build-arcade.mjs reads this list. Each game is copied from its repo's 'ref'. 'dir' is the folder that gets published ('' = repo root, then only 'include' is copied). 'fixes' change root addresses (/api, /gate) to folder addresses; the build stops if a fix's text isn't found exactly 'count' times. 'oldSite' is the game's old Netlify site.",
+  "note": "One Netlify site (the launcher's) serves the launcher at / and every game in its own folder. scripts/build-arcade.mjs reads this list. Each game is copied from its repo's 'ref'. 'dir' is the folder that gets published ('' = repo root, then only 'include' is copied). 'fixes' change root addresses (/api, /gate) to folder addresses; the build stops if a fix's text isn't found exactly 'count' times. 'oldSite' is the game's old Netlify site. 'live': false keeps a game off the live site (the gate refuses it there even if its files are deployed); drafts still have it for testing. To put a game live: set 'live': true, build, publish.",
   "games": [
     {
-      "slug": "word-duel", "name": "Word Duel", "repo": "word-duel", "ref": "main", "dir": "site", "oldSite": "word-duel-47c7fc",
+      "slug": "word-duel", "live": true, "name": "Word Duel", "repo": "word-duel", "ref": "main", "dir": "site", "oldSite": "word-duel-47c7fc",
       "rooms": true, "roomRe": "^[A-HJ-NP-Z2-9]{5}$",
       "api": { "paths": ["/api/*"] },
       "fixes": [
@@ -12,14 +12,14 @@
       ]
     },
     {
-      "slug": "scroll-road", "name": "Scroll Road", "repo": "scroll-road", "ref": "main", "dir": "site", "oldSite": "scroll-road-pickett",
+      "slug": "scroll-road", "live": true, "name": "Scroll Road", "repo": "scroll-road", "ref": "main", "dir": "site", "oldSite": "scroll-road-pickett",
       "rooms": true, "roomRe": "^[A-HJ-NP-Z2-9]{6}$",
       "fixes": [
         { "file": "js/online.js", "from": "fetch('/gate/room-pass?room=", "to": "fetch('gate/room-pass?room=", "count": 1 }
       ]
     },
     {
-      "slug": "reversal", "name": "Reversal", "repo": "othello", "ref": "main", "dir": "site", "oldSite": "reversal-othel-game",
+      "slug": "reversal", "live": true, "name": "Reversal", "repo": "othello", "ref": "main", "dir": "site", "oldSite": "reversal-othel-game",
       "rooms": true, "roomRe": "^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{5}$",
       "api": { "paths": ["/api/stats", "/api/claim", "/api/result", "/api/test-reset"] },
       "blobStores": ["othello-tallies"],
@@ -30,7 +30,7 @@
       ]
     },
     {
-      "slug": "reversal-gold", "name": "Reversal Gold", "repo": "reversal-gold", "ref": "main", "dir": "site", "oldSite": "reversal-gold-pickett",
+      "slug": "reversal-gold", "live": false, "name": "Reversal Gold", "repo": "reversal-gold", "ref": "main", "dir": "site", "oldSite": "reversal-gold-pickett",
       "rooms": false, "roomRe": "^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{5}$",
       "api": { "paths": ["/api/stats", "/api/claim", "/api/result", "/api/test-reset"] },
       "blobStores": ["reversal-gold-tallies"],
@@ -41,37 +41,37 @@
       ]
     },
     {
-      "slug": "liquid-sort", "name": "Liquid Sort", "repo": "liquid-sort", "ref": "main", "dir": "", "include": ["index.html"], "oldSite": "liquid-sort-game",
+      "slug": "liquid-sort", "live": true, "name": "Liquid Sort", "repo": "liquid-sort", "ref": "main", "dir": "", "include": ["index.html"], "oldSite": "liquid-sort-game",
       "rooms": true, "roomRe": "^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{5}$",
       "fixes": [
         { "file": "index.html", "from": "fetch('/gate/room-pass?room=", "to": "fetch('gate/room-pass?room=", "count": 1 }
       ]
     },
     {
-      "slug": "liquid-sort-bible", "name": "Liquid Sort: Bible Stories", "repo": "liquid-sort-bible", "ref": "main", "dir": "", "include": ["index.html"], "oldSite": "liquid-sort-bible-pickett",
+      "slug": "liquid-sort-bible", "live": false, "name": "Liquid Sort: Bible Stories", "repo": "liquid-sort-bible", "ref": "main", "dir": "", "include": ["index.html"], "oldSite": "liquid-sort-bible-pickett",
       "rooms": false, "roomRe": "^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{5}$"
     },
     {
-      "slug": "2-by-2", "name": "2-by-2", "repo": "2-by-2", "ref": "main", "dir": "", "include": ["index.html", "debug.html", "debug.js", "js", "art"], "oldSite": "two-by-two-pickett",
+      "slug": "2-by-2", "live": true, "name": "2-by-2", "repo": "2-by-2", "ref": "main", "dir": "", "include": ["index.html", "debug.html", "debug.js", "js", "art"], "oldSite": "two-by-two-pickett",
       "rooms": true, "roomRe": "^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{5}$",
       "fixes": [
         { "file": "js/online.js", "from": "fetch('/gate/room-pass?room=", "to": "fetch('gate/room-pass?room=", "count": 1 }
       ]
     },
     {
-      "slug": "mini-mischief", "name": "Mini Mischief", "repo": "mini-mischief", "ref": "main", "dir": "", "include": ["index.html", "art", "audio", "css", "js"], "oldSite": "mini-mischief",
+      "slug": "mini-mischief", "live": true, "name": "Mini Mischief", "repo": "mini-mischief", "ref": "main", "dir": "", "include": ["index.html", "art", "audio", "css", "js"], "oldSite": "mini-mischief",
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     },
     {
-      "slug": "sprocket", "name": "Sprocket", "repo": "spark", "ref": "main", "dir": "game", "oldSite": "spark-pickett",
+      "slug": "sprocket", "live": true, "name": "Sprocket", "repo": "spark", "ref": "main", "dir": "game", "oldSite": "spark-pickett",
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     },
     {
-      "slug": "daily-duel", "name": "Daily Duel", "repo": "daily-duel", "ref": "main", "dir": "site", "oldSite": "daily-duel-pickett",
+      "slug": "daily-duel", "live": false, "name": "Daily Duel", "repo": "daily-duel", "ref": "main", "dir": "site", "oldSite": "daily-duel-pickett",
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     },
     {
-      "slug": "sower", "name": "Sower", "repo": "sower-parables", "ref": "main", "dir": "", "include": ["index.html", "css", "js", "art", "lost-sheep"], "oldSite": "sower-pickett",
+      "slug": "sower", "live": false, "name": "Sower", "repo": "sower-parables", "ref": "main", "dir": "", "include": ["index.html", "css", "js", "art", "lost-sheep"], "oldSite": "sower-pickett",
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     }
   ]

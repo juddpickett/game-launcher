@@ -92,13 +92,17 @@ h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .02em; color:
 
 <script>
 (function () {
-  var games = [], updated = "", mode = "live", live = {};
+  var games = [], updated = "", mode = "live";
   try { if (location.hash === "#test" || (!location.hash && localStorage.getItem("launchpad-mode") === "test")) mode = "test"; } catch (e) {}
 
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var safeUrl = function (u) { return typeof u === "string" && /^https:\/\/[a-z0-9.-]+\.netlify\.app(\/|$)/i.test(u) ? u : null; };
   // v2.0: games live in folders on this site ("/word-duel/"), behind this page's own password.
-  var safePath = function (p) { return typeof p === "string" && /^\/[a-z0-9][a-z0-9-]*\/$/.test(p) ? p : null; };
+  var safePath = function (p) { return typeof p === "string" && /^(\/[a-z0-9][a-z0-9-]*)+\/$/.test(p) ? p : null; };
+  // Real live site vs a draft (xxx--game-launchpad-pickett.netlify.app): drafts open every game, for testing.
+  var onDraft = location.hostname.indexOf("--") !== -1;
+  var gameOf = function (p) { return p.split("/")[1]; }; // "/sower/lost-sheep/" belongs to "sower"
+  var built = null; // arcade-build.json: which games are live, and their versions
   var hue = function (s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; };
   var iconFor = function (g) {
     if (g.id && document.getElementById("i-" + g.id)) return '<svg aria-hidden="true"><use href="#i-' + esc(g.id) + '"/></svg>';
@@ -110,12 +114,16 @@ h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .02em; color:
     document.getElementById("mode-test").setAttribute("aria-pressed", mode === "test");
     document.getElementById("grid").innerHTML = games.map(function (g) {
       var path = mode === "live" ? safePath(g.path) : null;
-      var url = path || safeUrl(mode === "live" ? g.liveUrl : g.testUrl);
+      var info = path && built ? built[gameOf(path)] : null;
+      var closed = path && built && !(info && (info.live || onDraft)); // not live yet (or not in this build)
+      if (closed) path = null;
+      var url = path || (closed ? null : safeUrl(mode === "live" ? g.liveUrl : g.testUrl));
       // v2.0: live games open in their folder on this site. (v1.4's /go pass is only for games still on their own site.)
       var href = path || (url && mode === "live" && /^[a-z0-9-]+$/.test(g.site || "") ? "/go?game=" + encodeURIComponent(g.site) : url);
       var build = "";
       if (mode === "test") build = '<span class="build">' + (url ? esc(g.testBuild || "no build #") : "no test yet") + '</span>';
-      else if (path && live[path]) build = '<span class="build">' + esc(live[path]) + '</span>';
+      else if (path && info) build = '<span class="build">' + esc((info.version ? "v" + String(info.version).replace(/^v/, "") : String(info.sha || "")) + (info.live ? "" : " · draft")) + '</span>';
+      else if (closed) build = '<span class="build">not live yet</span>';
       var inner = iconFor(g) + '<span class="name">' + esc(g.name) + '</span>' + build;
       var tip = mode === "test" && g.testDate ? ' title="Test deployed ' + esc(g.testDate) + '"' : "";
       return url
@@ -140,7 +148,8 @@ h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .02em; color:
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (b) {
       if (!b || !Array.isArray(b.games)) return;
-      b.games.forEach(function (x) { if (x && x.slug) live["/" + x.slug + "/"] = x.version ? "v" + String(x.version).replace(/^v/, "") : String(x.sha || ""); });
+      built = {};
+      b.games.forEach(function (x) { if (x && x.slug) built[x.slug] = { live: x.live === true, version: x.version || "", sha: x.sha || "" }; });
       if (games.length) render();
     })
     .catch(function () {});

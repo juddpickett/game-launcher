@@ -40,7 +40,7 @@ function fixture(over) {
   }, (over && over.beta) || {}));
   const manifest = {
     games: [
-      { slug: "alpha", name: "Alpha", repo: "alpha", ref: "main", dir: "site", rooms: true, roomRe: "^[A-Z]{5}$", api: { paths: ["/api/*"] },
+      { slug: "alpha", name: "Alpha", live: true, repo: "alpha", ref: "main", dir: "site", rooms: true, roomRe: "^[A-Z]{5}$", api: { paths: ["/api/*"] },
         fixes: [
           { file: "js/app.js", from: "fetch('/gate/room-pass?room=", to: "fetch('gate/room-pass?room=", count: 1 },
           { file: "@api", from: "new URL('/words.txt', u.origin)", to: "new URL('/alpha/words.txt', u.origin)", count: 1 }
@@ -66,7 +66,7 @@ test("builds each game into its folder, without docs, tests or the old gate, wit
   assert.match(fs.readFileSync(path.join(site, "alpha/js/app.js"), "utf8"), /fetch\('gate\/room-pass\?room='/);
   assert.equal(fs.readFileSync(path.join(site, "_headers"), "utf8").includes("/alpha/*\n  Content-Security-Policy: script-src 'self'"), true);
   const info = JSON.parse(fs.readFileSync(path.join(site, "arcade-build.json"), "utf8"));
-  assert.deepEqual(info.games.map((g) => [g.slug, g.version]), [["alpha", "1.2.3"], ["beta", ""]]);
+  assert.deepEqual(info.games.map((g) => [g.slug, g.version, g.live]), [["alpha", "1.2.3", true], ["beta", "", false]]);
   // the launcher's own gate and the site settings come along
   assert.ok(fs.existsSync(path.join(f.out, "netlify/edge-functions/gate.js")));
   assert.ok(fs.existsSync(path.join(f.out, "arcade.json")));

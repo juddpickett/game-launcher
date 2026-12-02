@@ -25,11 +25,13 @@ export function arcadeGames(data) {
     if (g.slug === "gate" || g.slug === "go" || g.slug === "logout" || g.slug === "img") continue; // launcher paths
     let roomRe = null;
     try { roomRe = new RegExp(String(g.roomRe || "^$")); } catch (e) { roomRe = null; }
-    out[g.slug] = { slug: g.slug, name: String(g.name || g.slug), rooms: g.rooms === true && !!roomRe, roomRe: roomRe || /^$/ };
+    out[g.slug] = { slug: g.slug, name: String(g.name || g.slug), live: g.live === true, rooms: g.rooms === true && !!roomRe, roomRe: roomRe || /^$/ };
   }
   return out;
 }
 
+// "live": false games stay closed on the live site (drafts keep them, for testing).
+//
 // "/word-duel/js/app.js" -> { game, sub: "/js/app.js" }; "/word-duel" -> { game, sub: "", bare: true }
 export function gameForPath(games, pathname) {
   const m = /^\/([a-z0-9][a-z0-9-]*)(\/.*)?$/.exec(pathname || "");
@@ -104,6 +106,11 @@ function htmlRes(body, status, cookies) {
   const h = new Headers({ "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" });
   for (const c of cookies || []) h.append("set-cookie", c);
   return new Response(body, { status: status || 200, headers: h });
+}
+
+// A game not yet marked live in arcade.json: closed on the live site for everyone, signed in or not.
+export function notLivePage(game) {
+  return htmlRes(shell(game.name, "<p>This game isn&#39;t open yet.</p><p><a href=\"/\">Back to the launcher</a></p>"), 404);
 }
 
 export function askHostPage(game) {

@@ -12,12 +12,19 @@ branch), scripts/build-arcade.mjs (collects the games into build/).
 ## Publish routine (Grok)
 
 Game repos: merge to main as usual. **Don't deploy the games' own Netlify sites any more**; their old addresses stay
-as they are.
+as they are. The build takes each game's `main` (the `ref` in arcade.json), so a game's open PR isn't included until
+it's merged.
+
+**Which games are live** is set in arcade.json: `"live": true` or `false`. Today 7 are live (Sprocket, 2-by-2, Word
+Duel, Scroll Road, Mini Mischief, Reversal, Liquid Sort); Reversal Gold, Liquid Sort Bible, Sower (with Lost Sheep)
+and Daily Duel are `false`. A `false` game is still built and opens on drafts (so you can test it there), but the
+**live site refuses it**, signed in or not, even though its files are deployed. On the launcher it shows "not live
+yet". To put a game live: set `"live": true`, commit, build, publish.
 
 1. In your game-launcher clone: `git pull`, then `npm ci` (first time, or when package-lock.json changes).
 2. Build: `node scripts/build-arcade.mjs` (clones each game's branch from arcade.json), or
    `node scripts/build-arcade.mjs --src ~/code` to use your existing clones (it notes any clone that isn't on the
-   right branch or has uncommitted changes). It must end with **BUILD OK**. If it says **STOPPED**, nothing is
+   right branch or has uncommitted changes). It lists each game as LIVE or draft only, and must end with **BUILD OK**. If it says **STOPPED**, nothing is
    deployed: it lists what to fix (a missing file, a fix in arcade.json that no longer matches a game's code, or an
    address that starts at the site root).
 3. Free test (a draft, no credits):

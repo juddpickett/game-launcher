@@ -256,10 +256,10 @@ export function build(opts) {
         else if (!fs.existsSync(target)) problems.push(`${g.slug}: ${rel} links to a missing file: ${link}`);
       }
     }
-    report.push({ slug: g.slug, repo: g.repo, sha: src.sha, version: versionOf(src.dir, gameOut), files: files.length, mb: +(bytes / 1048576).toFixed(1), api: !!g.api, notes: src.notes });
+    report.push({ slug: g.slug, live: g.live === true, repo: g.repo, sha: src.sha, version: versionOf(src.dir, gameOut), files: files.length, mb: +(bytes / 1048576).toFixed(1), api: !!g.api, notes: src.notes });
   }
   if (headers.length) fs.writeFileSync(path.join(site, "_headers"), "# Written by scripts/build-arcade.mjs from each game's _headers (paths moved into the game's folder)\n\n" + headers.join("\n\n") + "\n");
-  const info = { built: new Date().toISOString(), games: report.map(({ slug, repo, sha, version }) => ({ slug, repo, sha, version })) };
+  const info = { built: new Date().toISOString(), games: report.map(({ slug, live, repo, sha, version }) => ({ slug, live, repo, sha, version })) };
   fs.writeFileSync(path.join(site, "arcade-build.json"), JSON.stringify(info, null, 1) + "\n");
   return { report, problems, out };
 }
@@ -269,11 +269,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   let res;
   try { res = build(parseArgs(process.argv.slice(2))); }
   catch (e) { console.error("STOPPED: " + e.message); process.exit(1); }
-  for (const r of res.report) console.log(`${r.slug.padEnd(18)} ${String(r.version || "-").padEnd(9)} ${String(r.sha || "-").padEnd(8)} ${String(r.files).padStart(4)} files ${String(r.mb).padStart(6)} MB${r.api ? "  + api" : ""}${r.notes.length ? "  NOTE: " + r.notes.join("; ") : ""}`);
+  for (const r of res.report) console.log(`${r.slug.padEnd(18)} ${(r.live ? "LIVE" : "draft only").padEnd(11)} ${String(r.version || "-").padEnd(9)} ${String(r.sha || "-").padEnd(8)} ${String(r.files).padStart(4)} files ${String(r.mb).padStart(6)} MB${r.api ? "  + api" : ""}${r.notes.length ? "  NOTE: " + r.notes.join("; ") : ""}`);
   if (res.problems.length) {
     console.error("\nSTOPPED: fix these before deploying (build/ is incomplete):\n  - " + res.problems.join("\n  - "));
     process.exit(1);
   }
-  console.log(`\nBUILD OK: ${res.report.length} games in ${path.relative(process.cwd(), res.out) || res.out}/site`);
+  const live = res.report.filter((r) => r.live).length;
+  console.log(`\nBUILD OK: ${res.report.length} games in ${path.relative(process.cwd(), res.out) || res.out}/site (${live} live; ${res.report.length - live} draft only: the live site keeps those closed)`);
   console.log("Draft (free):  cd build && netlify deploy --site a746b999-aebf-466c-8a33-91bba2f83b9a --dir site");
 }

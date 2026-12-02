@@ -111,7 +111,7 @@ test("signed in: room passes for online games (POST, same origin, right code sha
   assert.equal((await run("/liquid-sort/gate/room-pass?room=ABCDE", { cookie, method: "POST", page: false, headers: { origin: "https://evil.example" } })).status, 403);
   assert.equal((await run("/liquid-sort/gate/room-pass?room=AB1", { cookie, method: "POST", page: false })).status, 400);
   assert.equal((await run("/scroll-road/gate/room-pass?room=ABCDE", { cookie, method: "POST", page: false })).status, 400); // Scroll Road codes are 6 long
-  assert.equal((await run("/sower/gate/room-pass?room=ABCDE", { cookie, method: "POST", page: false })).status, 404); // no online rooms
+  assert.equal((await run("/mini-mischief/gate/room-pass?room=ABCDE", { cookie, method: "POST", page: false })).status, 404); // no online rooms
   assert.equal((await run("/liquid-sort/gate/room-pass?room=ABCDE", { cookie, method: "POST", page: false }, { env: { ROOM_KEY: "" } })).status, 503);
 });
 
@@ -136,9 +136,9 @@ test("invite link: refused for another game's pass, another room, an old pass, o
   assert.equal((await run("/liquid-sort/?rp=" + old)).status, 403);
   const forged = await makeRoomPass("some-other-key-0123456789abcdef", "liquid-sort", "ABCDE", NOW);
   assert.equal((await run("/liquid-sort/?rp=" + forged)).status, 403);
-  const sower = await run("/sower/?rp=" + rp);                                       // no rooms: just the sign-in page
-  assert.equal(sower.status, 200);
-  assert.match(await sower.text(), /type="password"/);
+  const mm = await run("/mini-mischief/?rp=" + rp);                                  // no rooms: just the sign-in page
+  assert.equal(mm.status, 200);
+  assert.match(await mm.text(), /type="password"/);
 });
 
 test("room guest: that game's room page, its files and its /api; nothing else", async () => {
@@ -158,15 +158,15 @@ test("room guest: that game's room page, its files and its /api; nothing else", 
 });
 
 test("nobody: game pages ask for the password and come back after it; files and calls get a 401", async () => {
-  const page = await run("/liquid-sort-bible/");
+  const page = await run("/mini-mischief/");
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /action="\/liquid-sort-bible\/"/);
-  assert.equal((await run("/liquid-sort-bible/index.html", { page: false })).status, 401);
+  assert.match(await page.text(), /action="\/mini-mischief\/"/);
+  assert.equal((await run("/mini-mischief/index.html", { page: false })).status, 401);
   assert.equal((await run("/reversal/api/stats?names=a", { page: false })).status, 401);
   assert.equal((await run("/liquid-sort/gate/room-pass?room=ABCDE", { method: "POST", page: false })).status, 401);
-  const login = await run("/liquid-sort-bible/", { method: "POST", form: { password: PW } });
+  const login = await run("/mini-mischief/", { method: "POST", form: { password: PW } });
   assert.equal(login.status, 303);
-  assert.equal(login.headers.get("location"), "/liquid-sort-bible/");
+  assert.equal(login.headers.get("location"), "/mini-mischief/");
   assert.match(login.headers.get("set-cookie"), /^__Host-launchpad=/);
 });
 
@@ -208,4 +208,40 @@ test("edge function: imports the game list and hands the static file to the gate
   assert.match(src, /import arcadeList from "\.\.\/\.\.\/arcade\.json"/);
   assert.match(src, /next: \(\) => context\.next\(\)/);
   assert.match(src, /path: "\/\*"/);
+});
+
+// ---------- the live switch ----------
+test("live switch: only the 7 games live today are marked live; Gold, Bible, Sower and Daily Duel are not", () => {
+  const live = arcadeJson.games.filter((g) => g.live === true).map((g) => g.slug).sort();
+  assert.deepEqual(live, ["2-by-2", "liquid-sort", "mini-mischief", "reversal", "scroll-road", "sprocket", "word-duel"]);
+  for (const g of arcadeJson.games) assert.equal(typeof g.live, "boolean", g.slug + " needs live: true or false");
+  assert.equal(arcadeGames({ games: [{ slug: "x" }] }).x.live, false); // missing = not live
+});
+
+test("live switch: a game not marked live is closed on the live site, signed in or not, files and calls too", async () => {
+  const cookie = await signedIn();
+  for (const slug of ["reversal-gold", "liquid-sort-bible", "sower", "daily-duel"]) {
+    const page = await run("/" + slug + "/", { cookie });
+    assert.equal(page.status, 404, slug);
+    assert.match(await page.text(), /isn&#39;t open yet/);
+    assert.equal((await run("/" + slug + "/js/app.js", { cookie, page: false })).status, 404, slug);
+    assert.equal((await run("/" + slug + "/")).status, 404, slug);
+  }
+  assert.equal((await run("/reversal-gold/api/stats?names=a", { cookie, page: false })).status, 404);
+  assert.equal((await run("/sower/lost-sheep/index.html", { cookie })).status, 404);
+});
+
+test("live switch: drafts still open those games, for testing (behind the test password when the switch is on)", async () => {
+  assert.equal(await run("/reversal-gold/", {}, {}, preview), undefined);  // preview without the test switch: open, as before
+  const testOn = { env: { GATE_TEST_ON_PREVIEW: "1" } };
+  const r = await run("/liquid-sort-bible/", { cookie: await signedIn() }, testOn, preview);
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), "FILE");
+  assert.match(await (await run("/liquid-sort-bible/", {}, testOn, preview)).text(), /type="password"/);
+});
+
+test("launcher page: games not live show 'not live yet' on the real site and open on drafts", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /var onDraft = location\.hostname\.indexOf\("--"\) !== -1;/);
+  assert.match(html, /not live yet/);
 });
