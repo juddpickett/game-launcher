@@ -30,7 +30,7 @@
       ]
     },
     {
-      "slug": "reversal-gold", "live": false, "name": "Reversal Gold", "repo": "reversal-gold", "ref": "main", "dir": "site", "oldSite": "reversal-gold-pickett",
+      "slug": "reversal-gold", "live": true, "name": "Reversal Gold", "repo": "reversal-gold", "ref": "main", "dir": "site", "oldSite": "reversal-gold-pickett",
       "rooms": false, "roomRe": "^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{5}$",
       "api": { "paths": ["/api/stats", "/api/claim", "/api/result", "/api/test-reset"] },
       "blobStores": ["reversal-gold-tallies"],
@@ -67,7 +67,7 @@
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     },
     {
-      "slug": "daily-duel", "live": false, "name": "Daily Duel", "repo": "daily-duel", "ref": "main", "dir": "site", "oldSite": "daily-duel-pickett",
+      "slug": "daily-duel", "live": true, "name": "Daily Duel", "repo": "daily-duel", "ref": "main", "dir": "site", "oldSite": "daily-duel-pickett",
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     },
     {

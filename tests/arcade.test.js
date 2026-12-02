@@ -211,28 +211,29 @@ test("edge function: imports the game list and hands the static file to the gate
 });
 
 // ---------- the live switch ----------
-test("live switch: only the 7 games live today are marked live; Gold, Bible, Sower and Daily Duel are not", () => {
+test("live switch: 9 games live; Liquid Sort Bible and Sower (with Lost Sheep) are not", () => {
   const live = arcadeJson.games.filter((g) => g.live === true).map((g) => g.slug).sort();
-  assert.deepEqual(live, ["2-by-2", "liquid-sort", "mini-mischief", "reversal", "scroll-road", "sprocket", "word-duel"]);
+  assert.deepEqual(live, ["2-by-2", "daily-duel", "liquid-sort", "mini-mischief", "reversal", "reversal-gold", "scroll-road", "sprocket", "word-duel"]);
   for (const g of arcadeJson.games) assert.equal(typeof g.live, "boolean", g.slug + " needs live: true or false");
   assert.equal(arcadeGames({ games: [{ slug: "x" }] }).x.live, false); // missing = not live
 });
 
 test("live switch: a game not marked live is closed on the live site, signed in or not, files and calls too", async () => {
   const cookie = await signedIn();
-  for (const slug of ["reversal-gold", "liquid-sort-bible", "sower", "daily-duel"]) {
+  for (const slug of ["liquid-sort-bible", "sower"]) {
     const page = await run("/" + slug + "/", { cookie });
     assert.equal(page.status, 404, slug);
     assert.match(await page.text(), /isn&#39;t open yet/);
     assert.equal((await run("/" + slug + "/js/app.js", { cookie, page: false })).status, 404, slug);
     assert.equal((await run("/" + slug + "/")).status, 404, slug);
   }
-  assert.equal((await run("/reversal-gold/api/stats?names=a", { cookie, page: false })).status, 404);
+  assert.equal((await run("/reversal-gold/", { cookie })).status, 200); // live (Judd, 2026-12-01)
+  assert.equal((await run("/daily-duel/", { cookie })).status, 200);
   assert.equal((await run("/sower/lost-sheep/index.html", { cookie })).status, 404);
 });
 
 test("live switch: drafts still open those games, for testing (behind the test password when the switch is on)", async () => {
-  assert.equal(await run("/reversal-gold/", {}, {}, preview), undefined);  // preview without the test switch: open, as before
+  assert.equal(await run("/sower/", {}, {}, preview), undefined);  // preview without the test switch: open, as before
   const testOn = { env: { GATE_TEST_ON_PREVIEW: "1" } };
   const r = await run("/liquid-sort-bible/", { cookie: await signedIn() }, testOn, preview);
   assert.equal(r.status, 200);
