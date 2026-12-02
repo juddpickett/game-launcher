@@ -1,4 +1,4 @@
-// Launcher gate logic (v1.3 + v1.4). The edge function in netlify/edge-functions/gate.js
+// Launcher gate logic (v1.3 + v1.4 + v2.0 single site: games in folders, see arcade.js). The edge function in netlify/edge-functions/gate.js
 // is a thin wrapper around handleLauncher(); tests call it directly with fake inputs.
 // No secrets live in this file: the password and keys come from Netlify settings.
 import {
@@ -25,6 +25,7 @@ import {
   cryptoSupport,
   escapeHtml
 } from "./gate-core.js";
+import { gameForPath, signedInGame, guestGame, redirectRes, clearRoomCookie, notLivePage } from "./arcade.js";
 
 export const KEY_VERSION_KEY = "key-version";
 export const FAIL_WINDOW_SEC = 15 * 60;   // wrong guesses older than this are forgotten
@@ -156,9 +157,10 @@ function loginPage(action, note, extraHeaders) {
 }
 
 function signedOutPage() {
-  return html('<p>You&#39;re signed out of the launcher.</p><p><a href="/">Sign in again</a></p>', 200, {
-    "set-cookie": clearCookie(COOKIE_NAME)
-  });
+  const h = new Headers({ "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" });
+  h.append("set-cookie", clearCookie(COOKIE_NAME));
+  h.append("set-cookie", clearRoomCookie());
+  return new Response(page('<p>You&#39;re signed out of the launcher.</p><p><a href="/">Sign in again</a></p>'), { status: 200, headers: h });
 }
 
 function messagePage(text, status) {
@@ -225,12 +227,18 @@ async function go(url, deps, live, kv) {
 }
 
 // ---------- main handler ----------
-// deps: { env(name) -> string, store: { get, set, delete } | null, games, now() -> ms, sleep(ms), ip }
+// deps: { env(name) -> string, store: { get, set, delete } | null, games, arcade, next(), now() -> ms, sleep(ms), ip }
+// arcade: the games in folders on this site (arcadeGames(arcade.json)); next(): the static file (for headers).
 // Returns a Response, or undefined to let the static file through.
 export async function handleLauncher(request, context, deps) {
   const url = new URL(request.url);
   const active = gateActive(context, deps.env);
   const live = isProductionContext(context);
+  const hit = gameForPath(deps.arcade, url.pathname);
+  // "/word-duel" -> "/word-duel/" so the game's own (relative) file addresses work.
+  if (hit && hit.bare) return redirectRes("/" + hit.game.slug + "/" + url.search);
+  // A game not marked live in arcade.json: closed on the live site, even if its files were deployed.
+  if (hit && !hit.game.live && live) return notLivePage(hit.game);
 
   if (!active) {
     if (url.pathname === "/go") return go(url, deps, live, null);
@@ -260,7 +268,15 @@ export async function handleLauncher(request, context, deps) {
       if (current !== null) kv = current;
     }
     if (url.pathname === "/go") return go(url, deps, live, kv);
+    if (hit) return signedInGame(request, url, hit, isPageRequest(request), deps, now);
     return undefined;
+  }
+
+  // Not signed in, on a game's folder: invite links (room passes), room guests, or a plain 401 for calls.
+  const loginPost = request.method === "POST" && (request.headers.get("content-type") || "").toLowerCase().indexOf("application/x-www-form-urlencoded") !== -1;
+  if (hit && !loginPost) {
+    const r = await guestGame(request, url, hit, isPageRequest(request), deps, now);
+    if (r) return r;
   }
 
   if (request.method === "POST") {

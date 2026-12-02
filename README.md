@@ -1,36 +1,82 @@
 # Game Launchpad
 
-One page with an icon per game. The Live tab opens each game's live site, and the Test tab opens its newest test deploy, with the build number under the icon.
+One page with an icon per game. Since v2.0 the launcher and **every game live on one Netlify site**
+(game-launchpad-pickett, site id a746b999-aebf-466c-8a33-91bba2f83b9a): the launcher at `/`, each game in its own
+folder (`/word-duel/`, `/liquid-sort-bible/`, ...). One password opens everything, and **one production deploy (15
+credits) publishes the launcher and all the games together.** The Live tab opens each game's folder, with its version
+under the icon; the Test tab still opens each game's newest test deploy.
 
-Files: index.html (the page) and games.json (the list it reads).
-Netlify site: game-launchpad-pickett (site id a746b999-aebf-466c-8a33-91bba2f83b9a). Deploy it as a draft only, never with --prod.
-Launcher link: https://launchpad--game-launchpad-pickett.netlify.app
-(Opens only when signed in to Netlify. Netlify may delete a draft that hasn't been redeployed for 30 days; any redeploy keeps it.)
+Files: index.html (the page), games.json (the icons), arcade.json (which games go on the site, from which repo and
+branch), scripts/build-arcade.mjs (collects the games into build/).
 
-First deploy, from the repo folder:
+## Publish routine (Grok)
 
-    netlify deploy --site a746b999-aebf-466c-8a33-91bba2f83b9a --dir . --alias launchpad
+Game repos: merge to main as usual. **Don't deploy the games' own Netlify sites any more**; their old addresses stay
+as they are. The build takes each game's `main` (the `ref` in arcade.json), so a game's open PR isn't included until
+it's merged.
 
-## Add to your Grok publish routine
+**Which games are live** is set in arcade.json: `"live": true` or `false`. Today 9 are live (Sprocket, 2-by-2, Word
+Duel, Daily Duel, Scroll Road, Mini Mischief, Reversal, Reversal Gold, Liquid Sort); Liquid Sort Bible and Sower
+(with Lost Sheep) are `false`. A `false` game is still built and opens on drafts (so you can test it there), but the
+**live site refuses it**, signed in or not, even though its files are deployed. On the launcher it shows "not live
+yet". To put a game live: set `"live": true`, commit, build, publish.
 
-After every Netlify deploy of a game, also update the launcher:
+1. In your game-launcher clone: `git pull`, then `npm ci` (first time, or when package-lock.json changes).
+2. Build: `node scripts/build-arcade.mjs` (clones each game's branch from arcade.json), or
+   `node scripts/build-arcade.mjs --src ~/code` to use your existing clones (it notes any clone that isn't on the
+   right branch or has uncommitted changes). It lists each game as LIVE or draft only, and must end with **BUILD OK**. If it says **STOPPED**, nothing is
+   deployed: it lists what to fix (a missing file, a fix in arcade.json that no longer matches a game's code, or an
+   address that starts at the site root).
+3. Free test (a draft, no credits):
 
-1. In your game-launcher clone, run: git pull
-2. Open games.json. Find the entry whose "site" is the Netlify site you just deployed. If there is none, add one:
-   { "id": "", "name": "<Game name>", "site": "<site>", "liveUrl": "https://<site>.netlify.app/", "testUrl": null, "testBuild": null, "testDate": null }
-3. If it was a test (draft) deploy: set "testUrl" to the draft URL the deploy printed (the "Website draft URL"), "testBuild" to the build number you just deployed, and "testDate" to today's date as YYYY-MM-DD.
-   If it was a production deploy: leave the test fields as they are.
-4. Set the top-level "updated" to today's date. Keep the file valid JSON.
-5. Commit and push: git commit -am "Launcher: <game> <build>" && git push
-6. Redeploy the launcher as a draft, never with --prod:
-   netlify deploy --site a746b999-aebf-466c-8a33-91bba2f83b9a --dir . --alias launchpad
-7. Report the launcher link: https://launchpad--game-launchpad-pickett.netlify.app
+       cd build
+       netlify deploy --site a746b999-aebf-466c-8a33-91bba2f83b9a --dir site --alias arcade
 
-## Production password (v1.2, extended in v1.3 and v1.4)
+   Test at https://arcade--game-launchpad-pickett.netlify.app (with the preview test switch on, it asks for the test
+   password, exactly like live). Check what changed; play each changed game from its icon.
+4. Publish everything (the **only** step that costs credits, 15):
+
+       netlify deploy --site a746b999-aebf-466c-8a33-91bba2f83b9a --dir site --prod
+
+5. Something wrong after publishing? Roll back to the previous deploy in Netlify (Deploys → the older deploy →
+   Publish deploy). Rollbacks are free.
+
+Batch: merge several games' changes, then build and publish once. A production deploy costs the same 15 credits for one
+game or eleven.
+
+### One-time setup for the single site
+- **Room key** (online invites without the password): on the launcher site, from this folder:
+
+      node scripts/gate-keys.mjs secret --name ROOM_KEY --context production --site a746b999-aebf-466c-8a33-91bba2f83b9a
+      node scripts/gate-keys.mjs secret --name ROOM_KEY --context preview --site a746b999-aebf-466c-8a33-91bba2f83b9a
+
+- **Reversal's player tallies** live on Reversal's old site. Copy them once (copies, never deletes, no deploy):
+
+      node scripts/move-blobs.mjs --store othello-tallies --from 9eb09161-74a0-4676-8040-92aee705bb0e --dry-run
+      node scripts/move-blobs.mjs --store othello-tallies --from 9eb09161-74a0-4676-8040-92aee705bb0e
+
+  Do this just before the first production publish (tallies recorded on the old site after the copy stay there).
+- **Old game sites:** lock their production deploys (Site configuration → Build & deploy → Stop auto publishing) so
+  nothing publishes there by accident. They keep working through `/go` until you retire them.
+
+### Adding a game
+Add it to arcade.json (folder name, repo, branch, the folder that gets published or the files to include, room-code
+shape if it has online rooms) and to games.json with `"path": "/<folder>/"`. Run the build: it tells you about any
+address the game uses that starts at the site root. Game code should use relative addresses (`api/x`, `gate/room-pass`,
+`js/app.js`), which work both on its own site and in a folder.
+
+### Things to know
+- **Saved progress** is kept per web address, so progress saved on a game's old address doesn't carry over to its folder.
+- Games share one address, so their saved-data keys must differ. They do today (checked for v2.0); arcade.json renames
+  Reversal Gold's online save, which used the same name as Reversal's.
+- Online invite links point to the game's folder (`/liquid-sort/?race=...&rp=...`); old invite links to the old sites
+  keep working there.
+
+## Production password (v1.2, extended in v1.3, v1.4 and v2.0)
 
 When the site is published to production, an Edge Function asks for a password. Previews and the launchpad draft stay open (they already require a Netlify login), unless the preview test switch is on. The share image and favicon stay public so a text-message preview can load.
 
-Before deploying from a fresh clone, run `npm ci` once (the gate uses `@netlify/blobs`). Tests: `npm test`.
+Before deploying from a fresh clone, run `npm ci` once (the gate uses `@netlify/blobs`). Tests: `npm test`. GitHub runs the same tests on every pull request and on main (check **tests**, `.github/workflows/tests.yml`); merge only when it's green. It never deploys.
 
 ### What v1.3 adds
 - **Slowed wrong guesses.** After 5 wrong tries from one connection in 15 minutes, each try has to wait (30 s, then doubling, never more than 15 min). Every wrong try also waits 1 s. Counts live in this site's Netlify Blobs store `gate`, keyed by a hash of the IP (never the raw IP). If Blobs can't be read, every try waits 2 s and the password is still checked.
@@ -62,3 +108,20 @@ Before deploying from a fresh clone, run `npm ci` once (the gate uses `@netlify/
 | `GATE_SIGNING_KEY` (test key) | launcher | deploy-preview, branch-deploy | from `gate-keys.mjs pair --context preview` |
 
 After changing a setting, deploy again (a free draft for preview settings) so the function picks it up. If `LAUNCHPAD_PASSWORD` is missing on production, the gate stays closed.
+
+### What v2.0 adds (gate v3.0)
+- **Games in folders on this site** (arcade.json). The launcher cookie opens every game; `/<game>` moves to `/<game>/`.
+- **Room passes per game:** `POST /<game>/gate/room-pass?room=CODE` (signed in) gives a 6-hour pass for that game and
+  room; `?rp=` on the invite link turns into a room cookie that opens only that game's room page, its files and its
+  `/api`. Needs `ROOM_KEY` (see setup above).
+- **Game files** get `cache-control: private, no-cache` (versioned `?v=` files: a year, private), as in gate v2.1.
+- **Games' functions** (Word Duel, Reversal, Reversal Gold) answer at `/<game>/api/...` and check the launcher cookie
+  or a room cookie for that game.
+- `/logout` also clears the room cookie. A key-version bump signs everyone out of every game at once.
+- `/go` stays for games still on their own sites.
+
+| Setting | Site | Context | What |
+|---|---|---|---|
+| `ROOM_KEY` | launcher | production | room passes for online invites (v2.0) |
+| `ROOM_KEY` (test value) | launcher | deploy-preview, branch-deploy | the same, for drafts |
+

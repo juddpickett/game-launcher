@@ -1,0 +1,49 @@
+# Runs the launcher's test suite (npm test) on every pull request and on main.
+# Covers the password gate (launcher, game folders, room passes, the live switch), the games'
+# function check, and scripts/build-arcade.mjs on made-up game repos. It does not build the real
+# site (that needs every game repo) and never deploys: publishing stays a manual netlify deploy.
+# Nothing merges by itself: a person merges once "tests" is green.
+name: tests
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Run the suite
+        run: npm test 2>&1 | tee test-output.txt; exit ${PIPESTATUS[0]}
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo '## npm test'
+            echo
+            grep -E '^# (tests|pass|fail)' test-output.txt || echo 'No totals found'
+            echo
+            echo '### Failures'
+            grep -E -A6 '^not ok' test-output.txt || echo 'None'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output
+          path: test-output.txt
+          retention-days: 14

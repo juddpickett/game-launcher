@@ -31,7 +31,11 @@ test("allowlist comes from games.json live addresses only", () => {
   const s = allowedSites(games);
   assert.ok(s["word-duel-47c7fc"]);
   assert.ok(s["scroll-road-pickett"]);
-  assert.equal(Object.keys(s).length, games.games.length);
+  const liveSites = new Set();
+  for (const g of games.games) {
+    try { if (new URL(g.liveUrl).host === g.site + ".netlify.app") liveSites.add(g.site); } catch (e) {}
+  }
+  assert.equal(Object.keys(s).length, liveSites.size);
   assert.deepEqual(allowedSites({ games: [{ site: "evil", liveUrl: "https://evil.example/" }, { site: "a", liveUrl: "https://b.netlify.app/" }] }), {});
 });
 

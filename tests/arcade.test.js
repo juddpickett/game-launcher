@@ -1,0 +1,248 @@
+// Single site (launcher v2.0, gate v3.0): games in folders behind the launcher's one password.
+// Run: npm test
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { COOKIE_NAME, makeLauncherCookie } from "../netlify/lib/auth.js";
+import { handleLauncher } from "../netlify/lib/launcher.js";
+import {
+  arcadeGames, gameForPath, makeRoomPass, makeRoomCookie, readRoomCookie, ROOM_COOKIE
+} from "../netlify/lib/arcade.js";
+import { arcadeFunctionAllowed } from "../netlify/lib/arcade-fn.js";
+import { nowSec, ROOM_PASS_SEC } from "../netlify/lib/gate-core.js";
+
+const PW = "correct horse battery staple";
+const RK = "room-key-for-tests-0123456789abcdef";
+const T0 = Date.UTC(2026, 11, 2, 12, 0, 0);
+const NOW = nowSec(T0);
+const ORIGIN = "https://game-launchpad-pickett.netlify.app";
+const games = JSON.parse(fs.readFileSync(new URL("../games.json", import.meta.url), "utf8"));
+const arcadeJson = JSON.parse(fs.readFileSync(new URL("../arcade.json", import.meta.url), "utf8"));
+const arcade = arcadeGames(arcadeJson);
+const prod = { deploy: { context: "production" } };
+const preview = { deploy: { context: "deploy-preview" } };
+
+function deps(over) {
+  const env = Object.assign({ LAUNCHPAD_PASSWORD: PW, ROOM_KEY: RK }, (over && over.env) || {});
+  const store = new Map();
+  return Object.assign({
+    store: { async get(k) { return store.has(k) ? store.get(k) : null; }, async set(k, v) { store.set(k, v); }, async delete(k) { store.delete(k); } },
+    games, arcade,
+    next: async () => new Response("FILE", { status: 200, headers: { "cache-control": "public, max-age=0, must-revalidate", "content-type": "text/plain" } }),
+    now: () => T0, sleep: async () => {}, ip: "203.0.113.9"
+  }, over || {}, { env: (k) => env[k] || "" });
+}
+
+function req(path, opts) {
+  opts = opts || {};
+  const headers = new Headers(opts.headers || {});
+  headers.set("sec-fetch-dest", opts.page === false ? "script" : "document");
+  if (opts.cookie) headers.set("cookie", opts.cookie);
+  const init = { method: opts.method || "GET", headers };
+  if (opts.form) { headers.set("content-type", "application/x-www-form-urlencoded"); init.body = new URLSearchParams(opts.form).toString(); }
+  return new Request(ORIGIN + path, init);
+}
+const signedIn = async () => COOKIE_NAME + "=" + (await makeLauncherCookie(PW, 1, NOW));
+const roomCookie = async (slug, room) => ROOM_COOKIE + "=" + (await makeRoomCookie(RK, slug, room, NOW + 3600));
+const run = (path, opts, over, ctx) => handleLauncher(req(path, opts), ctx || prod, deps(over));
+
+// ---------- the list ----------
+test("arcade.json: 11 games, unique folders, room codes that compile, none clash with launcher paths", () => {
+  assert.equal(arcadeJson.games.length, 11);
+  const slugs = arcadeJson.games.map((g) => g.slug);
+  assert.equal(new Set(slugs).size, slugs.length);
+  assert.deepEqual(Object.keys(arcade).sort(), slugs.slice().sort());
+  for (const g of arcadeJson.games) {
+    assert.ok(g.repo && typeof g.ref === "string" && typeof g.dir === "string", g.slug);
+    assert.ok(new RegExp(g.roomRe), g.slug);
+    for (const f of g.fixes || []) assert.ok(f.file && f.from && typeof f.to === "string" && Number.isInteger(f.count), g.slug);
+  }
+  assert.equal(arcadeGames({ games: [{ slug: "gate" }, { slug: "Bad Slug" }, { slug: "go" }] }).gate, undefined);
+  assert.deepEqual(Object.keys(arcadeGames({ games: [{ slug: "gate" }, { slug: "Bad Slug" }] })), []);
+});
+
+test("games.json: every game on the single site has its folder, and the launcher opens it", () => {
+  for (const g of arcadeJson.games) {
+    const entry = games.games.find((x) => x.path === "/" + g.slug + "/");
+    assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
+  }
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /<meta name="version" content="2\.0\.0">/);
+  assert.match(html, /safePath\(g\.path\)/);
+});
+
+test("gameForPath: only known folders, and a bare folder name is spotted", () => {
+  assert.equal(gameForPath(arcade, "/word-duel/js/app.js").game.slug, "word-duel");
+  assert.equal(gameForPath(arcade, "/word-duel/js/app.js").sub, "/js/app.js");
+  assert.equal(gameForPath(arcade, "/word-duel").bare, true);
+  assert.equal(gameForPath(arcade, "/"), null);
+  assert.equal(gameForPath(arcade, "/games.json"), null);
+  assert.equal(gameForPath(arcade, "/not-a-game/x"), null);
+});
+
+// ---------- signed in ----------
+test("signed in: a game's files pass with private, no-cache; its /api calls go straight to the function", async () => {
+  const cookie = await signedIn();
+  const page = await run("/word-duel/", { cookie });
+  assert.equal(page.status, 200);
+  assert.equal(await page.text(), "FILE");
+  assert.equal(page.headers.get("cache-control"), "private, no-cache");
+  const js = await run("/word-duel/js/app.js?v=7", { cookie, page: false });
+  assert.equal(js.headers.get("cache-control"), "private, max-age=31536000, immutable");
+  assert.equal(await run("/word-duel/api/check?w=CAT", { cookie, page: false }), undefined);
+  assert.equal(await run("/", { cookie }), undefined); // the launcher page itself, as before
+});
+
+test("a bare folder name moves to the folder (so relative files load), on live and on previews", async () => {
+  for (const ctx of [prod, preview]) {
+    const r = await run("/liquid-sort?race=ABCDE", {}, {}, ctx);
+    assert.equal(r.status, 303);
+    assert.equal(r.headers.get("location"), "/liquid-sort/?race=ABCDE");
+  }
+});
+
+test("signed in: room passes for online games (POST, same origin, right code shape, ROOM_KEY set)", async () => {
+  const cookie = await signedIn();
+  const ok = await run("/liquid-sort/gate/room-pass?room=abcde", { cookie, method: "POST", page: false, headers: { origin: ORIGIN } });
+  assert.equal(ok.status, 200);
+  const j = await ok.json();
+  assert.ok(j.rp && j.exp === NOW + ROOM_PASS_SEC);
+  assert.equal((await run("/liquid-sort/gate/room-pass?room=ABCDE", { cookie, page: false })).status, 405);
+  assert.equal((await run("/liquid-sort/gate/room-pass?room=ABCDE", { cookie, method: "POST", page: false, headers: { origin: "https://evil.example" } })).status, 403);
+  assert.equal((await run("/liquid-sort/gate/room-pass?room=AB1", { cookie, method: "POST", page: false })).status, 400);
+  assert.equal((await run("/scroll-road/gate/room-pass?room=ABCDE", { cookie, method: "POST", page: false })).status, 400); // Scroll Road codes are 6 long
+  assert.equal((await run("/mini-mischief/gate/room-pass?room=ABCDE", { cookie, method: "POST", page: false })).status, 404); // no online rooms
+  assert.equal((await run("/liquid-sort/gate/room-pass?room=ABCDE", { cookie, method: "POST", page: false }, { env: { ROOM_KEY: "" } })).status, 503);
+});
+
+// ---------- invite links and room guests ----------
+test("invite link: a room pass becomes a room cookie for that game and room, and leaves the address", async () => {
+  const rp = await makeRoomPass(RK, "liquid-sort", "ABCDE", NOW);
+  const r = await run("/liquid-sort/?race=ABCDE&k=tok123456&rp=" + rp);
+  assert.equal(r.status, 303);
+  assert.equal(r.headers.get("location"), "/liquid-sort/?race=ABCDE&k=tok123456");
+  const set = r.headers.get("set-cookie");
+  assert.match(set, /^__Host-room=/);
+  assert.match(set, /Path=\/; Max-Age=21600; HttpOnly; Secure; SameSite=Lax/);
+  const value = set.split(";")[0].split("=")[1];
+  assert.deepEqual(await readRoomCookie(RK, value, arcade, NOW), { g: "liquid-sort", r: "ABCDE", exp: NOW + ROOM_PASS_SEC });
+});
+
+test("invite link: refused for another game's pass, another room, an old pass, or a game without rooms", async () => {
+  const rp = await makeRoomPass(RK, "liquid-sort", "ABCDE", NOW);
+  assert.equal((await run("/word-duel/?rp=" + rp)).status, 403);                      // pass is for Liquid Sort
+  assert.equal((await run("/liquid-sort/?race=ZZZZZ&rp=" + rp)).status, 403);         // link names another room
+  const old = await makeRoomPass(RK, "liquid-sort", "ABCDE", NOW - ROOM_PASS_SEC - 5);
+  assert.equal((await run("/liquid-sort/?rp=" + old)).status, 403);
+  const forged = await makeRoomPass("some-other-key-0123456789abcdef", "liquid-sort", "ABCDE", NOW);
+  assert.equal((await run("/liquid-sort/?rp=" + forged)).status, 403);
+  const mm = await run("/mini-mischief/?rp=" + rp);                                  // no rooms: just the sign-in page
+  assert.equal(mm.status, 200);
+  assert.match(await mm.text(), /type="password"/);
+});
+
+test("room guest: that game's room page, its files and its /api; nothing else", async () => {
+  const cookie = await roomCookie("word-duel", "ABCDE");
+  assert.equal(await (await run("/word-duel/?room=ABCDE", { cookie })).text(), "FILE");
+  assert.equal(await (await run("/word-duel/", { cookie })).text(), "FILE");
+  assert.equal(await (await run("/word-duel/js/app.js", { cookie, page: false })).text(), "FILE");
+  assert.equal(await (await run("/word-duel/api/check?w=CAT", { cookie, page: false })).text(), "FILE"); // straight to the function
+  assert.equal((await run("/word-duel/?room=ZZZZZ", { cookie })).status, 403);            // another room
+  assert.equal((await run("/word-duel/debug.html", { cookie })).status, 403);              // another page
+  assert.equal((await run("/word-duel/other.html", { cookie, page: false })).status, 403);
+  assert.equal((await run("/word-duel/gate/room-pass?room=ABCDE", { cookie, method: "POST", page: false })).status, 401); // can't invite others
+  const other = await run("/scroll-road/", { cookie });                                   // another game: sign in
+  assert.match(await other.text(), /type="password"/);
+  assert.equal((await run("/scroll-road/js/net.js", { cookie, page: false })).status, 401);
+  assert.match(await (await run("/", { cookie })).text(), /type="password"/);              // and the launcher
+});
+
+test("nobody: game pages ask for the password and come back after it; files and calls get a 401", async () => {
+  const page = await run("/mini-mischief/");
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /action="\/mini-mischief\/"/);
+  assert.equal((await run("/mini-mischief/index.html", { page: false })).status, 401);
+  assert.equal((await run("/reversal/api/stats?names=a", { page: false })).status, 401);
+  assert.equal((await run("/liquid-sort/gate/room-pass?room=ABCDE", { method: "POST", page: false })).status, 401);
+  const login = await run("/mini-mischief/", { method: "POST", form: { password: PW } });
+  assert.equal(login.status, 303);
+  assert.equal(login.headers.get("location"), "/mini-mischief/");
+  assert.match(login.headers.get("set-cookie"), /^__Host-launchpad=/);
+});
+
+test("sign out clears the room cookie too", async () => {
+  const r = await run("/logout");
+  const all = [];
+  r.headers.forEach((v, k) => { if (k === "set-cookie") all.push(v); });
+  const joined = all.join(" | ");
+  assert.match(joined, /__Host-launchpad=;/);
+  assert.match(joined, /__Host-room=;/);
+});
+
+test("previews without the test switch stay open, as before", async () => {
+  assert.equal(await run("/word-duel/js/app.js", { page: false }, {}, preview), undefined);
+  assert.equal(await run("/word-duel/", {}, {}, preview), undefined);
+});
+
+test("a key-version bump signs people out of the games as well", async () => {
+  const over = deps();
+  await over.store.set("key-version", "2");
+  const r = await handleLauncher(req("/word-duel/", { cookie: await signedIn() }), prod, over);
+  assert.match(await r.text(), /type="password"/);
+});
+
+// ---------- the games' functions ----------
+test("function check: launcher cookie, or a room cookie for that game; open on previews", async () => {
+  const env = (k) => ({ LAUNCHPAD_PASSWORD: PW, ROOM_KEY: RK })[k] || "";
+  const call = async (game, cookie, ctx) => arcadeFunctionAllowed(new Request(ORIGIN + "/x/api/y", { headers: cookie ? { cookie } : {} }), ctx || prod, arcade[game], env, T0);
+  assert.equal(await call("reversal", await signedIn()), true);
+  assert.equal(await call("word-duel", await roomCookie("word-duel", "ABCDE")), true);
+  assert.equal(await call("reversal", await roomCookie("word-duel", "ABCDE")), false);
+  assert.equal(await call("reversal-gold", await roomCookie("reversal-gold", "ABCDE")), false); // no rooms in Reversal Gold
+  assert.equal(await call("reversal", ""), false);
+  assert.equal(await call("reversal", "", preview), true);
+});
+
+test("edge function: imports the game list and hands the static file to the gate", () => {
+  const src = fs.readFileSync(new URL("../netlify/edge-functions/gate.js", import.meta.url), "utf8");
+  assert.match(src, /import arcadeList from "\.\.\/\.\.\/arcade\.json"/);
+  assert.match(src, /next: \(\) => context\.next\(\)/);
+  assert.match(src, /path: "\/\*"/);
+});
+
+// ---------- the live switch ----------
+test("live switch: 9 games live; Liquid Sort Bible and Sower (with Lost Sheep) are not", () => {
+  const live = arcadeJson.games.filter((g) => g.live === true).map((g) => g.slug).sort();
+  assert.deepEqual(live, ["2-by-2", "daily-duel", "liquid-sort", "mini-mischief", "reversal", "reversal-gold", "scroll-road", "sprocket", "word-duel"]);
+  for (const g of arcadeJson.games) assert.equal(typeof g.live, "boolean", g.slug + " needs live: true or false");
+  assert.equal(arcadeGames({ games: [{ slug: "x" }] }).x.live, false); // missing = not live
+});
+
+test("live switch: a game not marked live is closed on the live site, signed in or not, files and calls too", async () => {
+  const cookie = await signedIn();
+  for (const slug of ["liquid-sort-bible", "sower"]) {
+    const page = await run("/" + slug + "/", { cookie });
+    assert.equal(page.status, 404, slug);
+    assert.match(await page.text(), /isn&#39;t open yet/);
+    assert.equal((await run("/" + slug + "/js/app.js", { cookie, page: false })).status, 404, slug);
+    assert.equal((await run("/" + slug + "/")).status, 404, slug);
+  }
+  assert.equal((await run("/reversal-gold/", { cookie })).status, 200); // live (Judd, 2026-12-01)
+  assert.equal((await run("/daily-duel/", { cookie })).status, 200);
+  assert.equal((await run("/sower/lost-sheep/index.html", { cookie })).status, 404);
+});
+
+test("live switch: drafts still open those games, for testing (behind the test password when the switch is on)", async () => {
+  assert.equal(await run("/sower/", {}, {}, preview), undefined);  // preview without the test switch: open, as before
+  const testOn = { env: { GATE_TEST_ON_PREVIEW: "1" } };
+  const r = await run("/liquid-sort-bible/", { cookie: await signedIn() }, testOn, preview);
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), "FILE");
+  assert.match(await (await run("/liquid-sort-bible/", {}, testOn, preview)).text(), /type="password"/);
+});
+
+test("launcher page: games not live show 'not live yet' on the real site and open on drafts", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /var onDraft = location\.hostname\.indexOf\("--"\) !== -1;/);
+  assert.match(html, /not live yet/);
+});
