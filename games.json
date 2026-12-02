@@ -2,7 +2,7 @@
   "updated": "2026-12-01",
   "games": [
     { "id": "sprocket"  , "name": "Sprocket"      , "site": "spark-pickett"        , "liveUrl": "https://spark-pickett.netlify.app/"            , "testUrl": "https://6b0f6220b701bb1f45490f35--spark-pickett.netlify.app", "testBuild": "v0.8.2", "testDate": "2026-12-01" },
-    { "id": "2by2"      , "name": "2-by-2"        , "site": "two-by-two-pickett"   , "liveUrl": "https://two-by-two-pickett.netlify.app/"       , "testUrl": "https://6b0f1e53dd7692a69de9f6ce--two-by-two-pickett.netlify.app", "testBuild": "v15.1", "testDate": "2026-12-01" },
+    { "id": "2by2"      , "name": "2-by-2"        , "site": "two-by-two-pickett"   , "liveUrl": "https://two-by-two-pickett.netlify.app/"       , "testUrl": "https://6b0f633deb4c8ec656319620--two-by-two-pickett.netlify.app", "testBuild": "v15.2", "testDate": "2026-12-01" },
     { "id": "wordduel"  , "name": "Word Duel"     , "site": "word-duel-47c7fc"     , "liveUrl": "https://word-duel-47c7fc.netlify.app/"         , "testUrl": "https://6b0c9d8a7540e526b305fff9--word-duel-47c7fc.netlify.app", "testBuild": "v0.7.1", "testDate": "2026-11-29" },
     { "id": "daily-duel", "name": "Daily Duel"   , "site": "daily-duel-pickett", "liveUrl": "https://daily-duel-pickett.netlify.app/"     , "testUrl": "https://6b0f19cac44aa95b5fa9023b--daily-duel-pickett.netlify.app", "testBuild": "v0.3.1", "testDate": "2026-12-01" },
     { "id": "scroll"    , "name": "Scroll Road"   , "site": "scroll-road-pickett"  , "liveUrl": "https://scroll-road-pickett.netlify.app/"      , "testUrl": "https://6b0c9d8c438a6557f9d7a238--scroll-road-pickett.netlify.app", "testBuild": "v0.4.1", "testDate": "2026-11-29" },
