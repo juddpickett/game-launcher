@@ -47,8 +47,8 @@ const roomCookie = async (slug, room) => ROOM_COOKIE + "=" + (await makeRoomCook
 const run = (path, opts, over, ctx) => handleLauncher(req(path, opts), ctx || prod, deps(over));
 
 // ---------- the list ----------
-test("arcade.json: 11 games, unique folders, room codes that compile, none clash with launcher paths", () => {
-  assert.equal(arcadeJson.games.length, 11);
+test("arcade.json: 12 games, unique folders, room codes that compile, none clash with launcher paths", () => {
+  assert.equal(arcadeJson.games.length, 12);
   const slugs = arcadeJson.games.map((g) => g.slug);
   assert.equal(new Set(slugs).size, slugs.length);
   assert.deepEqual(Object.keys(arcade).sort(), slugs.slice().sort());
@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.0\.2">/);
+  assert.match(html, /<meta name="version" content="2\.0\.3">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -213,9 +213,9 @@ test("edge function: imports the game list and hands the static file to the gate
 // ---------- the live switch ----------
 // The same list with Parables marked not live, to test the switch now that every game is live.
 const held = { arcade: arcadeGames({ games: arcadeJson.games.map((g) => (g.slug === "parables" ? Object.assign({}, g, { live: false }) : g)) }) };
-test("live switch: all 11 games live (Liquid Sort Bible since 2.0.1, Parables since 2.0.2)", () => {
+test("live switch: all 12 games live (Liquid Sort Bible since 2.0.1, Parables since 2.0.2, Let There Be Rows since 2.0.3)", () => {
   const live = arcadeJson.games.filter((g) => g.live === true).map((g) => g.slug).sort();
-  assert.deepEqual(live, ["2-by-2", "daily-duel", "liquid-sort", "liquid-sort-bible", "mini-mischief", "parables", "reversal", "reversal-gold", "scroll-road", "sprocket", "word-duel"]);
+  assert.deepEqual(live, ["2-by-2", "daily-duel", "falling-tablets", "liquid-sort", "liquid-sort-bible", "mini-mischief", "parables", "reversal", "reversal-gold", "scroll-road", "sprocket", "word-duel"]);
   for (const g of arcadeJson.games) assert.equal(typeof g.live, "boolean", g.slug + " needs live: true or false");
   assert.equal(arcadeGames({ games: [{ slug: "x" }] }).x.live, false); // missing = not live
 });

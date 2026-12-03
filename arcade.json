@@ -76,6 +76,13 @@
     {
       "slug": "parables", "live": true, "name": "Parables", "repo": "sower-parables", "ref": "main", "dir": "", "include": ["index.html", "css", "js", "art/peek", "art/sprites", "lost-sheep", "lost-coin", "prodigal-son"], "oldSite": "sower-pickett",
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
+    },
+    {
+      "slug": "falling-tablets", "live": true, "name": "Let There Be Rows", "repo": "falling-tablets", "ref": "main", "dir": "", "include": ["index.html", "css", "js", "assets"], "oldSite": "falling-tablets-pickett",
+      "rooms": true, "roomRe": "^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{5}$",
+      "fixes": [
+        { "file": "js/ui.js", "from": "fetch('/gate/room-pass?room=", "to": "fetch('gate/room-pass?room=", "count": 1 }
+      ]
     }
   ]
 }
