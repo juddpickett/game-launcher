@@ -14,6 +14,6 @@
     { "id": "sower"     , "name": "Sower"         , "site": "sower-pickett"        , "path": "/sower/", "liveUrl": "https://sower-pickett.netlify.app/"           , "testUrl": "https://lc10--sower-pickett.netlify.app", "testBuild": "v4.3", "testDate": "2026-12-02" },
     { "id": "lost-sheep", "name": "Lost Sheep"    , "site": "sower-pickett"        , "path": "/sower/lost-sheep/", "liveUrl": null                                           , "testUrl": "https://lc10--sower-pickett.netlify.app/lost-sheep/", "testBuild": "Lost Sheep v1.2", "testDate": "2026-12-02" },
     { "id": "lost-coin" , "name": "Lost Coin"     , "site": "sower-pickett"        , "path": "/sower/lost-coin/", "liveUrl": null                                           , "testUrl": "https://lc10--sower-pickett.netlify.app/lost-coin/", "testBuild": "Lost Coin v1.0", "testDate": "2026-12-02" },
-    { "id": "falling-tablets", "name": "Let There Be Rows", "site": "falling-tablets-pickett", "path": "/falling-tablets/", "liveUrl": null, "testUrl": "https://v010--falling-tablets-pickett.netlify.app", "testBuild": "v0.1.0 (a2cb930)", "testDate": "2026-12-02" }
+    { "id": "falling-tablets", "name": "Let There Be Rows", "site": "falling-tablets-pickett", "path": "/falling-tablets/", "liveUrl": null, "testUrl": "https://v011--falling-tablets-pickett.netlify.app", "testBuild": "v0.1.1 (64b1af7)", "testDate": "2026-12-02" }
   ]
 }
