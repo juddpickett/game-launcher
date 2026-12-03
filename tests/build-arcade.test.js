@@ -28,7 +28,7 @@ function fixture(over) {
     "site/_headers": "/*\n  Content-Security-Policy: script-src 'self'",
     "site/NOTES.md": "not published",
     "netlify/functions/api.mjs": "import { functionAllowed } from '../lib/gate-game.js';\nimport { readEnv } from '../lib/gate-core.js';\nimport cfg from '../lib/gate-config.js';\nexport default async (req, context) => { if (!(await functionAllowed(req, context, cfg, readEnv))) return new Response('no', { status: 401 }); const u = new URL(req.url); return new Response(u.pathname + '|' + new URL('/words.txt', u.origin).pathname); };\nexport const config = { path: '/api/*' };\n",
-    "netlify/lib/gate-game.js": "old gate", "netlify/lib/helper.mjs": "export const x = 1;"
+    "netlify/lib/gate-game.js": "old gate", "netlify/lib/helper.mjs": "export const x = 1;", "netlify/lib/nested/mod.mjs": "export const y = 2;"
   }, (over && over.alpha) || {}));
   write(path.join(src, "beta"), Object.assign({
     "index.html": '<!doctype html><script src="js/b.js"></script><a href="level2/index.html">next</a>',
@@ -85,6 +85,7 @@ test("a game's function answers at /<game>/api/..., sees its old address, and ch
   assert.equal(live.status, 401);
   const lib = path.join(f.out, "netlify/games/alpha/lib");
   assert.ok(fs.existsSync(path.join(lib, "helper.mjs")));
+  assert.ok(fs.existsSync(path.join(lib, "nested/mod.mjs")), "lib subfolders must be copied (Reversal Gold's handler lives in one)");
   assert.doesNotMatch(fs.readFileSync(path.join(lib, "gate-game.js"), "utf8"), /old gate/);
 });
 
