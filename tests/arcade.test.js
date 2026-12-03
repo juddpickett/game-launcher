@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.0\.0">/);
+  assert.match(html, /<meta name="version" content="2\.0\.1">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -211,16 +211,16 @@ test("edge function: imports the game list and hands the static file to the gate
 });
 
 // ---------- the live switch ----------
-test("live switch: 9 games live; Liquid Sort Bible and Sower (with Lost Sheep) are not", () => {
+test("live switch: 10 games live (Liquid Sort Bible since v2.0.1); Sower (with Lost Sheep) is not", () => {
   const live = arcadeJson.games.filter((g) => g.live === true).map((g) => g.slug).sort();
-  assert.deepEqual(live, ["2-by-2", "daily-duel", "liquid-sort", "mini-mischief", "reversal", "reversal-gold", "scroll-road", "sprocket", "word-duel"]);
+  assert.deepEqual(live, ["2-by-2", "daily-duel", "liquid-sort", "liquid-sort-bible", "mini-mischief", "reversal", "reversal-gold", "scroll-road", "sprocket", "word-duel"]);
   for (const g of arcadeJson.games) assert.equal(typeof g.live, "boolean", g.slug + " needs live: true or false");
   assert.equal(arcadeGames({ games: [{ slug: "x" }] }).x.live, false); // missing = not live
 });
 
 test("live switch: a game not marked live is closed on the live site, signed in or not, files and calls too", async () => {
   const cookie = await signedIn();
-  for (const slug of ["liquid-sort-bible", "sower"]) {
+  for (const slug of ["sower"]) {
     const page = await run("/" + slug + "/", { cookie });
     assert.equal(page.status, 404, slug);
     assert.match(await page.text(), /isn&#39;t open yet/);
@@ -229,6 +229,8 @@ test("live switch: a game not marked live is closed on the live site, signed in 
   }
   assert.equal((await run("/reversal-gold/", { cookie })).status, 200); // live (Judd, 2026-12-01)
   assert.equal((await run("/daily-duel/", { cookie })).status, 200);
+  assert.equal((await run("/liquid-sort-bible/", { cookie })).status, 200); // live (Judd, 2026-12-03)
+  assert.match(await (await run("/liquid-sort-bible/")).text(), /type="password"/, "signed out: the password page first");
   assert.equal((await run("/sower/lost-sheep/index.html", { cookie })).status, 404);
 });
 

@@ -48,8 +48,11 @@
       ]
     },
     {
-      "slug": "liquid-sort-bible", "live": false, "name": "Liquid Sort: Bible Stories", "repo": "liquid-sort-bible", "ref": "main", "dir": "", "include": ["index.html"], "oldSite": "liquid-sort-bible-pickett",
-      "rooms": false, "roomRe": "^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{5}$"
+      "slug": "liquid-sort-bible", "live": true, "name": "Liquid Sort: Bible Stories", "repo": "liquid-sort-bible", "ref": "main", "dir": "", "include": ["index.html"], "oldSite": "liquid-sort-bible-pickett",
+      "rooms": true, "roomRe": "^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{5}$",
+      "fixes": [
+        { "file": "index.html", "from": "fetch('/gate/room-pass?room=", "to": "fetch('gate/room-pass?room=", "count": 1 }
+      ]
     },
     {
       "slug": "2-by-2", "live": true, "name": "2-by-2", "repo": "2-by-2", "ref": "main", "dir": "", "include": ["index.html", "debug.html", "debug.js", "js", "art"], "oldSite": "two-by-two-pickett",
