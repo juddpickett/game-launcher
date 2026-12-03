@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.0\.0">/);
+  assert.match(html, /<meta name="version" content="2\.0\.2">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -211,16 +211,16 @@ test("edge function: imports the game list and hands the static file to the gate
 });
 
 // ---------- the live switch ----------
-test("live switch: 9 games live; Liquid Sort Bible and Sower (with Lost Sheep) are not", () => {
+test("live switch: 10 games live (Parables, all four levels, since 2.0.2); Liquid Sort Bible is not", () => {
   const live = arcadeJson.games.filter((g) => g.live === true).map((g) => g.slug).sort();
-  assert.deepEqual(live, ["2-by-2", "daily-duel", "liquid-sort", "mini-mischief", "reversal", "reversal-gold", "scroll-road", "sprocket", "word-duel"]);
+  assert.deepEqual(live, ["2-by-2", "daily-duel", "liquid-sort", "mini-mischief", "parables", "reversal", "reversal-gold", "scroll-road", "sprocket", "word-duel"]);
   for (const g of arcadeJson.games) assert.equal(typeof g.live, "boolean", g.slug + " needs live: true or false");
   assert.equal(arcadeGames({ games: [{ slug: "x" }] }).x.live, false); // missing = not live
 });
 
 test("live switch: a game not marked live is closed on the live site, signed in or not, files and calls too", async () => {
   const cookie = await signedIn();
-  for (const slug of ["liquid-sort-bible", "sower"]) {
+  for (const slug of ["liquid-sort-bible"]) {
     const page = await run("/" + slug + "/", { cookie });
     assert.equal(page.status, 404, slug);
     assert.match(await page.text(), /isn&#39;t open yet/);
@@ -229,11 +229,13 @@ test("live switch: a game not marked live is closed on the live site, signed in 
   }
   assert.equal((await run("/reversal-gold/", { cookie })).status, 200); // live (Judd, 2026-12-01)
   assert.equal((await run("/daily-duel/", { cookie })).status, 200);
-  assert.equal((await run("/sower/lost-sheep/index.html", { cookie })).status, 404);
+  assert.equal((await run("/parables/", { cookie })).status, 200); // live (Judd, 2026-12-03)
+  assert.equal((await run("/parables/prodigal-son/index.html", { cookie })).status, 200);
+  assert.match(await (await run("/parables/lost-coin/")).text(), /type="password"/); // signed out: the password page, like every live game
 });
 
 test("live switch: drafts still open those games, for testing (behind the test password when the switch is on)", async () => {
-  assert.equal(await run("/sower/", {}, {}, preview), undefined);  // preview without the test switch: open, as before
+  assert.equal(await run("/liquid-sort-bible/", {}, {}, preview), undefined);  // preview without the test switch: open, as before
   const testOn = { env: { GATE_TEST_ON_PREVIEW: "1" } };
   const r = await run("/liquid-sort-bible/", { cookie: await signedIn() }, testOn, preview);
   assert.equal(r.status, 200);
@@ -245,4 +247,15 @@ test("launcher page: games not live show 'not live yet' on the real site and ope
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert.match(html, /var onDraft = location\.hostname\.indexOf\("--"\) !== -1;/);
   assert.match(html, /not live yet/);
+});
+
+test("Parables: one entry in the launcher and the build, with all four levels", () => {
+  const p = arcadeJson.games.filter((g) => g.repo === "sower-parables");
+  assert.equal(p.length, 1);
+  assert.equal(p[0].slug, "parables");
+  for (const f of ["index.html", "lost-sheep", "lost-coin", "prodigal-son"]) assert.ok(p[0].include.includes(f), f);
+  const list = JSON.parse(fs.readFileSync(new URL("../games.json", import.meta.url), "utf8")).games;
+  assert.deepEqual(list.filter((g) => g.site === "sower-pickett").map((g) => g.path), ["/parables/"]);
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /<symbol id="i-parables"/);
 });
