@@ -74,7 +74,7 @@
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     },
     {
-      "slug": "sower", "live": false, "name": "Sower", "repo": "sower-parables", "ref": "main", "dir": "", "include": ["index.html", "css", "js", "art", "lost-sheep"], "oldSite": "sower-pickett",
+      "slug": "parables", "live": true, "name": "Parables", "repo": "sower-parables", "ref": "main", "dir": "", "include": ["index.html", "css", "js", "art/peek", "art/sprites", "lost-sheep", "lost-coin", "prodigal-son"], "oldSite": "sower-pickett",
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     }
   ]

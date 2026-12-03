@@ -15,9 +15,11 @@ Game repos: merge to main as usual. **Don't deploy the games' own Netlify sites 
 as they are. The build takes each game's `main` (the `ref` in arcade.json), so a game's open PR isn't included until
 it's merged.
 
-**Which games are live** is set in arcade.json: `"live": true` or `false`. Today 10 are live (Sprocket, 2-by-2, Word
-Duel, Daily Duel, Scroll Road, Mini Mischief, Reversal, Reversal Gold, Liquid Sort, Liquid Sort Bible); Sower
-(with Lost Sheep) is `false`. A `false` game is still built and opens on drafts (so you can test it there), but the
+**Which games are live** is set in arcade.json: `"live": true` or `false`. Today all 11 are live (Sprocket, 2-by-2, Word
+Duel, Daily Duel, Scroll Road, Mini Mischief, Reversal, Reversal Gold, Liquid Sort, Liquid Sort Bible, Parables); none
+is `false` now. Parables is one game with four levels (Sower, Lost Sheep, Lost Coin, Prodigal Son) in `/parables/`; a
+new parables level needs its folder added to Parables' `include` in arcade.json, or the build stops on the link to it.
+A `false` game is still built and opens on drafts (so you can test it there), but the
 **live site refuses it**, signed in or not, even though its files are deployed. On the launcher it shows "not live
 yet". To put a game live: set `"live": true`, commit, build, publish.
 
