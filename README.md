@@ -70,8 +70,8 @@ address the game uses that starts at the site root. Game code should use relativ
 
 ### Things to know
 - **Saved progress** is kept per web address, so progress saved on a game's old address doesn't carry over to its folder.
-- Games share one address, so their saved-data keys must differ. They do today (checked for v2.0); arcade.json renames
-  Reversal Gold's online save, which used the same name as Reversal's.
+- Games share one address, so their saved-data keys must differ. They do today (checked for v2.0). Reversal Gold v0.2.3
+  already uses `rg-` keys, so arcade.json no longer renames its save.
 - Online invite links point to the game's folder (`/liquid-sort/?race=...&rp=...`); old invite links to the old sites
   keep working there.
 

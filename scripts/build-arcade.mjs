@@ -150,6 +150,18 @@ export function prefixHeaders(text, slug) {
 }
 
 // ---------- functions ----------
+// Copy a game's netlify/lib, including folders (Reversal Gold keeps its handler in netlify/lib/reversal-gold/).
+// The game's own gate-* files are skipped; the launcher writes those below.
+function copyLibTree(from, to) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const name of fs.readdirSync(from).sort()) {
+    if (/^gate-/.test(name) || name === "package.json") continue;
+    const src = path.join(from, name), dest = path.join(to, name);
+    if (fs.statSync(src).isDirectory()) copyLibTree(src, dest);
+    else fs.copyFileSync(src, dest);
+  }
+}
+
 function writeFunction(g, srcDir, out) {
   const gameFn = path.join(out, "netlify", "games", g.slug);
   const srcFn = path.join(srcDir, "netlify", "functions", "api.mjs");
@@ -158,12 +170,7 @@ function writeFunction(g, srcDir, out) {
   fs.mkdirSync(path.join(gameFn, "lib"), { recursive: true });
   fs.copyFileSync(srcFn, path.join(gameFn, "functions", "api.mjs"));
   const srcLib = path.join(srcDir, "netlify", "lib");
-  if (fs.existsSync(srcLib)) {
-    for (const name of fs.readdirSync(srcLib)) {
-      if (/^gate-/.test(name) || name === "package.json") continue; // the game's own gate is replaced below
-      fs.copyFileSync(path.join(srcLib, name), path.join(gameFn, "lib", name));
-    }
-  }
+  if (fs.existsSync(srcLib)) copyLibTree(srcLib, path.join(gameFn, "lib"));
   // The game's function imports its gate as ../lib/gate-*.js; on the single site those check the launcher's cookies.
   const entry = { slug: g.slug, name: g.name, rooms: !!g.rooms, roomRe: g.roomRe };
   fs.copyFileSync(path.join(ROOT, "netlify", "lib", "gate-core.js"), path.join(gameFn, "lib", "gate-core.js"));

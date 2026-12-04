@@ -198,7 +198,8 @@ test("function check: launcher cookie, or a room cookie for that game; open on p
   assert.equal(await call("reversal", await signedIn()), true);
   assert.equal(await call("word-duel", await roomCookie("word-duel", "ABCDE")), true);
   assert.equal(await call("reversal", await roomCookie("word-duel", "ABCDE")), false);
-  assert.equal(await call("reversal-gold", await roomCookie("reversal-gold", "ABCDE")), false); // no rooms in Reversal Gold
+  assert.equal(await call("reversal-gold", await roomCookie("reversal-gold", "ABCDE")), true); // rooms on so invite links can get a room pass
+  assert.equal(await call("reversal-gold", await roomCookie("word-duel", "ABCDE")), false);
   assert.equal(await call("reversal", ""), false);
   assert.equal(await call("reversal", "", preview), true);
 });
