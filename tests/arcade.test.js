@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.0\.4">/);
+  assert.match(html, /<meta name="version" content="2\.0\.5">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -268,4 +268,16 @@ test("Parables: one entry in the launcher and the build, with all four levels", 
   assert.match(html, /<symbol id="i-parables"/);
   assert.match(html, /<symbol id="i-verse-race"/);
   assert.match(html, /<symbol id="i-reversal-daily"/);
+  assert.match(html, /<symbol id="i-sprocket3d"/);
+});
+
+test("Sprocket 3D: test-only card, no live path or arcade folder", () => {
+  const entry = games.games.find((g) => g.id === "sprocket3d");
+  assert.ok(entry);
+  assert.equal(entry.name, "Sprocket 3D");
+  assert.equal(entry.liveUrl, null);
+  assert.equal(entry.path, undefined);
+  assert.equal(entry.site, undefined);
+  assert.equal(entry.testUrl, "https://v0-1-0-5528e49--sprocket3d-pickett.netlify.app");
+  assert.equal(arcadeJson.games.some((g) => g.slug === "sprocket3d"), false);
 });

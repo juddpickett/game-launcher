@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-04",
+  "updated": "2026-12-05",
   "games": [
     { "id": "sprocket"  , "name": "Sprocket"      , "site": "spark-pickett"        , "path": "/sprocket/", "liveUrl": "https://spark-pickett.netlify.app/"            , "testUrl": "https://6b0f664e6d2f6ea670ecc58d--spark-pickett.netlify.app", "testBuild": "v0.8.2", "testDate": "2026-12-01" },
     { "id": "2by2"      , "name": "2-by-2"        , "site": "two-by-two-pickett"   , "path": "/2-by-2/", "liveUrl": "https://two-by-two-pickett.netlify.app/"       , "testUrl": "https://v17-1--two-by-two-pickett.netlify.app", "testBuild": "v17.1 (3890558)", "testDate": "2026-12-03" },
@@ -14,6 +14,7 @@
     { "id": "parables"  , "name": "Parables"      , "site": "sower-pickett"        , "path": "/parables/", "liveUrl": "https://sower-pickett.netlify.app/"           , "testUrl": "https://l4v10--sower-pickett.netlify.app", "testBuild": "Levels 1-4 (Sower v4.4)", "testDate": "2026-12-02" },
     { "id": "falling-tablets", "name": "Let There Be Rows", "site": "falling-tablets-pickett", "path": "/falling-tablets/", "liveUrl": null, "testUrl": "https://v020--falling-tablets-pickett.netlify.app", "testBuild": "v0.2.0 (517358a)", "testDate": "2026-12-03" },
     { "id": "verse-race", "name": "Verse Race", "path": "/verse-race/", "liveUrl": null, "testUrl": null, "testBuild": null, "testDate": null },
-    { "id": "reversal-daily", "name": "Reversal Daily", "site": "reversal-daily-pickett", "path": "/reversal-daily/", "liveUrl": "https://reversal-daily-pickett.netlify.app/", "testUrl": null, "testBuild": null, "testDate": null }
+    { "id": "reversal-daily", "name": "Reversal Daily", "site": "reversal-daily-pickett", "path": "/reversal-daily/", "liveUrl": "https://reversal-daily-pickett.netlify.app/", "testUrl": null, "testBuild": null, "testDate": null },
+    { "id": "sprocket3d", "name": "Sprocket 3D", "liveUrl": null, "testUrl": "https://v0-1-0-5528e49--sprocket3d-pickett.netlify.app", "testBuild": "v0.1.0 (5528e49)", "testDate": "2026-12-04" }
   ]
 }
