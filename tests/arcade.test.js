@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.0\.4">/);
+  assert.match(html, /<meta name="version" content="2\.0\.5">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -268,4 +268,39 @@ test("Parables: one entry in the launcher and the build, with all four levels", 
   assert.match(html, /<symbol id="i-parables"/);
   assert.match(html, /<symbol id="i-verse-race"/);
   assert.match(html, /<symbol id="i-reversal-daily"/);
+  assert.match(html, /<symbol id="i-sprocket3d"/);
+});
+
+test("Sprocket 3D: test-only card, no live path or arcade folder", () => {
+  const entry = games.games.find((g) => g.id === "sprocket3d");
+  assert.ok(entry);
+  assert.equal(entry.name, "Sprocket 3D");
+  assert.equal(entry.liveUrl, null);
+  assert.equal(entry.path, undefined);
+  assert.equal(entry.site, undefined);
+  assert.equal(entry.testUrl, "https://v0-1-0-5528e49--sprocket3d-pickett.netlify.app");
+  assert.equal(arcadeJson.games.some((g) => g.slug === "sprocket3d"), false);
+});
+
+test("launcher icons: Reversal Gold chip, Scroll Road two sheep, Mini Mischief glasses on teal", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const sym = (id) => (html.match(new RegExp('<symbol id="' + id + '"[^>]*>.*?</symbol>', "s")) || [""])[0];
+  const rg = sym("i-reversal-gold");
+  assert.equal((rg.match(/#e6c04a/g) || []).length, 1);
+  assert.match(rg, /<circle cx="41" cy="25"[^>]*#e6c04a/);
+  assert.doesNotMatch(rg, /<circle cx="41" cy="25"[^>]*#f5f5f5/);
+  assert.doesNotMatch(rg, /cx="32" cy="34"/);
+  const mm = sym("i-mischief");
+  assert.match(mm, /fill="#47aba0"/);
+  assert.doesNotMatch(mm, /#e9c7b8/);
+  assert.doesNotMatch(mm, /#8a3a2b/);
+  assert.doesNotMatch(mm, /<circle cx="32" cy="36"/);
+  assert.doesNotMatch(mm, /<circle cx="20" cy="22"/);
+  assert.match(mm, /<circle cx="18.55" cy="29.42"/);
+  assert.match(mm, /<circle cx="45.60" cy="29.42"/);
+  const sc = sym("i-scroll");
+  assert.match(sc, /<ellipse[^>]*#3a2a2a/);
+  assert.match(sc, /fill="#7a4e2e"/);
+  assert.match(sc, /translate\(18\.8 -12\)/);
+  assert.doesNotMatch(sym("i-parables"), /#d4b84a/);
 });
