@@ -281,3 +281,19 @@ test("Sprocket 3D: test-only card, no live path or arcade folder", () => {
   assert.equal(entry.testUrl, "https://v0-1-0-5528e49--sprocket3d-pickett.netlify.app");
   assert.equal(arcadeJson.games.some((g) => g.slug === "sprocket3d"), false);
 });
+
+test("launcher icons: Reversal Gold gold chip replaces the top-right chip, Mini Mischief has no ears", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const sym = (id) => (html.match(new RegExp('<symbol id="' + id + '"[^>]*>.*?</symbol>', "s")) || [""])[0];
+  const rg = sym("i-reversal-gold");
+  assert.equal((rg.match(/#e6c04a/g) || []).length, 1);
+  assert.match(rg, /<circle cx="41" cy="25"[^>]*#e6c04a/);
+  assert.doesNotMatch(rg, /<circle cx="41" cy="25"[^>]*#f5f5f5/);
+  assert.doesNotMatch(rg, /cx="32" cy="34"/);
+  const mm = sym("i-mischief");
+  assert.doesNotMatch(mm, /<circle cx="20" cy="22"/);
+  assert.doesNotMatch(mm, /<circle cx="44" cy="22"/);
+  assert.match(mm, /<circle cx="32" cy="36" r="16"/);
+  assert.match(sym("i-scroll"), /<ellipse[^>]*#3a2a2a/);
+  assert.doesNotMatch(sym("i-parables"), /#d4b84a/);
+});
