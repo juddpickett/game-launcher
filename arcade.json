@@ -81,6 +81,14 @@
       "fixes": [
         { "file": "js/ui.js", "from": "fetch('/gate/room-pass?room=", "to": "fetch('gate/room-pass?room=", "count": 1 }
       ]
+    },
+    {
+      "slug": "verse-race", "live": true, "name": "Verse Race", "repo": "verse-race", "ref": "main", "dir": "site",
+      "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
+    },
+    {
+      "slug": "reversal-daily", "live": true, "name": "Reversal Daily", "repo": "reversal-daily", "ref": "main", "dir": "site", "oldSite": "reversal-daily-pickett",
+      "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     }
   ]
 }
