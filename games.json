@@ -15,6 +15,7 @@
     { "id": "falling-tablets", "name": "Let There Be Rows", "site": "falling-tablets-pickett", "path": "/falling-tablets/", "liveUrl": null, "testUrl": "https://v020--falling-tablets-pickett.netlify.app", "testBuild": "v0.2.0 (517358a)", "testDate": "2026-12-03" },
     { "id": "verse-race", "name": "Verse Race", "path": "/verse-race/", "liveUrl": null, "testUrl": "https://v0-2-0-6f533b0--verse-race-pickett.netlify.app", "testBuild": "v0.2.0 (6f533b0)", "testDate": "2026-12-05" },
     { "id": "reversal-daily", "name": "Reversal Daily", "site": "reversal-daily-pickett", "path": "/reversal-daily/", "liveUrl": "https://reversal-daily-pickett.netlify.app/", "testUrl": null, "testBuild": null, "testDate": null },
-    { "id": "sprocket3d", "name": "Sprocket 3D", "liveUrl": null, "testUrl": "https://v0-1-0-5528e49--sprocket3d-pickett.netlify.app", "testBuild": "v0.1.0 (5528e49)", "testDate": "2026-12-04" }
+    { "id": "sprocket3d", "name": "Sprocket 3D", "liveUrl": null, "testUrl": "https://v0-1-0-5528e49--sprocket3d-pickett.netlify.app", "testBuild": "v0.1.0 (5528e49)", "testDate": "2026-12-04" },
+    { "id": "bible-9s", "name": "Bible 9s", "liveUrl": null, "testUrl": "https://v0-1-0-ed80e70--bible-9s-pickett.netlify.app", "testBuild": "v0.1.0 (ed80e70)", "testDate": "2026-12-05" }
   ]
 }
