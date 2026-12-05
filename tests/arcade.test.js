@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.0\.5">/);
+  assert.match(html, /<meta name="version" content="2\.0\.6">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -269,6 +269,7 @@ test("Parables: one entry in the launcher and the build, with all four levels", 
   assert.match(html, /<symbol id="i-verse-race"/);
   assert.match(html, /<symbol id="i-reversal-daily"/);
   assert.match(html, /<symbol id="i-sprocket3d"/);
+  assert.match(html, /<symbol id="i-bible-9s"/);
 });
 
 test("Sprocket 3D: test-only card, no live path or arcade folder", () => {
@@ -280,6 +281,24 @@ test("Sprocket 3D: test-only card, no live path or arcade folder", () => {
   assert.equal(entry.site, undefined);
   assert.equal(entry.testUrl, "https://v0-1-0-5528e49--sprocket3d-pickett.netlify.app");
   assert.equal(arcadeJson.games.some((g) => g.slug === "sprocket3d"), false);
+});
+
+test("Bible 9s: test-only card, no live path or arcade folder", () => {
+  const entry = games.games.find((g) => g.id === "bible-9s");
+  assert.ok(entry);
+  assert.equal(entry.name, "Bible 9s");
+  assert.equal(entry.liveUrl, null);
+  assert.equal(entry.path, undefined);
+  assert.equal(entry.site, undefined);
+  assert.equal(entry.testUrl, "https://v0-1-0-ed80e70--bible-9s-pickett.netlify.app");
+  assert.equal(entry.testBuild, "v0.1.0 (ed80e70)");
+  assert.equal(arcadeJson.games.some((g) => g.slug === "bible-9s"), false);
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const sym = (html.match(/<symbol id="i-bible-9s"[^>]*>.*?<\/symbol>/s) || [""])[0];
+  assert.match(sym, /rx="14"/);
+  assert.match(sym, /#2F4A3A/);
+  assert.match(sym, /#E0A21A/);
+  assert.match(sym, /translate\(36\.5 39\)/);
 });
 
 test("launcher icons: Reversal Gold chip, Scroll Road two sheep, Mini Mischief glasses on teal", () => {
