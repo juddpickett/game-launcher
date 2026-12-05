@@ -276,13 +276,14 @@ test("Parables: one entry in the launcher and the build, with all four levels", 
   assert.match(html, /<symbol id="i-bible-9s"/);
 });
 
-test("Sprocket 3D: live on the launcher, Test still on the v0.1.0 draft", () => {
+test("Sprocket 3D: live on the launcher, Test on the v0.2.0 main draft", () => {
   const entry = games.games.find((g) => g.id === "sprocket3d");
   assert.ok(entry);
   assert.equal(entry.name, "Sprocket 3D");
   assert.equal(entry.path, "/sprocket3d/");
   assert.equal(entry.liveUrl, null);
-  assert.equal(entry.testUrl, "https://v0-1-0-5528e49--sprocket3d-pickett.netlify.app");
+  assert.equal(entry.testUrl, "https://v0-2-0-e334288--sprocket3d-pickett.netlify.app");
+  assert.equal(entry.testBuild, "v0.2.0 (e334288)");
   const row = arcadeJson.games.find((g) => g.slug === "sprocket3d");
   assert.ok(row);
   assert.equal(row.live, true);
