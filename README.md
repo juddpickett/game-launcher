@@ -75,6 +75,15 @@ address the game uses that starts at the site root. Game code should use relativ
 - Online invite links point to the game's folder (`/liquid-sort/?race=...&rp=...`); old invite links to the old sites
   keep working there.
 
+## Favorites (v2.1)
+
+On the Live tab each icon has a star. Tapping it pins that game to a **Favorites** row at the top (up to 4, in the order
+they were starred); tapping a gold star unpins it. With 4 pinned, a 5th star changes nothing and the page says
+"You can pin 4 favorites. Tap a gold star to unpin one first." Favorites are kept in the browser's localStorage
+(`launchpad-favorites`), so they are per device and per address (the live site and a draft each keep their own), and
+nothing is sent anywhere. A game removed from games.json drops out of the list. The Test tab has no stars and keeps
+the plain order. The Live/Test switch sits at the bottom of the page, above Sign out.
+
 ## Production password (v1.2, extended in v1.3, v1.4 and v2.0)
 
 When the site is published to production, an Edge Function asks for a password. Previews and the launchpad draft stay open (they already require a Netlify login), unless the preview test switch is on. The share image and favicon stay public so a text-message preview can load.

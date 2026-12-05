@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.0\.8">/);
+  assert.match(html, /<meta name="version" content="2\.1\.0">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -241,8 +241,10 @@ test("live switch: a game not marked live is closed on the live site, signed in 
   assert.equal((await run("/reversal-daily/", { cookie })).status, 200);
   assert.equal((await run("/bible-9s/", { cookie })).status, 200);
   assert.equal((await run("/sprocket3d/", { cookie })).status, 200);
+  assert.equal((await run("/casting-lots/", { cookie })).status, 200);
   assert.match(await (await run("/bible-9s/")).text(), /type="password"/);
   assert.match(await (await run("/sprocket3d/")).text(), /type="password"/);
+  assert.match(await (await run("/casting-lots/")).text(), /type="password"/);
   assert.match(await (await run("/parables/lost-coin/")).text(), /type="password"/); // signed out: the password page, like every live game
 });
 
@@ -320,6 +322,8 @@ test("Casting Lots: live on the launcher in /casting-lots/, built from main with
   assert.equal(entry.name, "Casting Lots");
   assert.equal(entry.path, "/casting-lots/");
   assert.equal(entry.liveUrl, null);
+  assert.equal(entry.testUrl, "https://v0-1-0-a95dd47--casting-lots-pickett.netlify.app");
+  assert.equal(entry.testBuild, "v0.1.0 (a95dd47)");
   const row = arcadeJson.games.find((g) => g.slug === "casting-lots");
   assert.ok(row);
   assert.equal(row.live, true);
