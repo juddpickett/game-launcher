@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="version" content="2.0.7">
+<meta name="version" content="2.1.0">
 <title>Game Launchpad</title>
 <meta name="description" content="A private launchpad for live and test games.">
 <meta name="theme-color" content="#1a2230">
@@ -58,7 +58,23 @@ h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .02em; color:
 .mono-icon { display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 26px; color: #fff; }
 .app:focus-visible, .seg button:focus-visible { outline: 2px solid var(--test); outline-offset: 3px; border-radius: 16px; }
 .cap { font-size: 12.5px; color: var(--muted); text-align: center; max-width: 40ch; }
-.signout { font-size: 12.5px; color: var(--muted); margin-top: 18px; }
+/* v2.1: favorites. A star on each Live-tab icon pins up to 4 games to a row at the top (kept on this device). */
+.tile { position: relative; display: flex; justify-content: center; min-width: 0; }
+.star { position: absolute; top: -9px; right: -2px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 99px;
+  background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.star svg { width: 20px; height: 20px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.55)); }
+.star path { fill: rgba(26,34,48,.75); stroke: #e8ecf3; stroke-width: 1.6; stroke-linejoin: round; }
+.star[aria-pressed="true"] path { fill: #f2c94c; stroke: #8a6a12; }
+.star:focus-visible { outline: 2px solid var(--test); outline-offset: 1px; }
+.favs { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+.favs[hidden] { display: none; }
+.section { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.grid.fav { grid-template-columns: repeat(4, minmax(0, 82px)); }
+@media (max-width: 420px) { .grid.fav { column-gap: 10px; } }
+.favs-sep { width: min(100%, 380px); border: 0; border-top: 1px solid var(--tile); margin: 4px 0 0; }
+.note { font-size: 12.5px; color: var(--test); text-align: center; min-height: 1.3em; margin: -10px 0 0; max-width: 40ch; }
+.seg { margin-top: 6px; }
+.signout { font-size: 12.5px; color: var(--muted); margin-top: 0; }
 .signout a { color: var(--muted); }
 @media (prefers-reduced-motion: no-preference) { .app svg, .app .mono-icon { transition: transform .15s ease; } .app:not(.off):hover svg, .app:not(.off):hover .mono-icon { transform: translateY(-2px); } }
 </style>
@@ -86,12 +102,19 @@ h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .02em; color:
 </svg>
 
 <h1>Game Launchpad</h1>
+<section class="favs" id="favs" aria-labelledby="favs-h" hidden>
+  <h2 class="section" id="favs-h">Favorites</h2>
+  <div class="grid fav" id="fav-grid"></div>
+  <hr class="favs-sep">
+</section>
+<div class="grid" id="grid" aria-live="polite"></div>
+<p class="note" id="note" role="status" aria-live="polite"></p>
+<p class="cap" id="cap">Loading games…</p>
+<!-- v2.1: the Live/Test switch sits at the bottom of the page. -->
 <div class="seg" role="group" aria-label="Which version to open">
   <button type="button" class="l" id="mode-live" aria-pressed="true">Live</button>
   <button type="button" class="t" id="mode-test" aria-pressed="false">Test</button>
 </div>
-<div class="grid" id="grid" aria-live="polite"></div>
-<p class="cap" id="cap">Loading games…</p>
 <p class="signout"><a href="/logout">Sign out</a></p>
 
 <script>
@@ -113,10 +136,45 @@ h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .02em; color:
     return '<span class="mono-icon" aria-hidden="true" style="background:hsl(' + hue(g.name || "?") + ' 40% 38%)">' + esc((g.name || "?").charAt(0).toUpperCase()) + '</span>';
   };
 
+  // v2.1 favorites: up to 4 games pinned to a row at the top of the Live tab. Kept in this browser's localStorage
+  // (no accounts, nothing sent anywhere), so each device and each address (live site vs a draft) has its own list.
+  /* favorites:start */
+  var FAV_MAX = 4;
+  // Keep only games still in games.json, no repeats, at most 4, in the order they were pinned.
+  function cleanFavs(list, keys) {
+    var out = [];
+    (Array.isArray(list) ? list : []).forEach(function (k) {
+      if (typeof k === "string" && keys.indexOf(k) !== -1 && out.indexOf(k) === -1 && out.length < FAV_MAX) out.push(k);
+    });
+    return out;
+  }
+  // Star tapped: unpin if pinned; pin if there's room; with 4 already pinned, change nothing and say it's full.
+  function toggleFav(list, key) {
+    var i = list.indexOf(key);
+    if (i !== -1) return { list: list.slice(0, i).concat(list.slice(i + 1)), full: false };
+    if (list.length >= FAV_MAX) return { list: list.slice(), full: true };
+    return { list: list.concat([key]), full: false };
+  }
+  /* favorites:end */
+  var FAV_STORE = "launchpad-favorites";
+  var keyOf = function (g) { return String(g.id || g.path || g.name || ""); };
+  var loadFavs = function () { try { return JSON.parse(localStorage.getItem(FAV_STORE) || "[]"); } catch (e) { return []; } };
+  var saveFavs = function (list) { try { localStorage.setItem(FAV_STORE, JSON.stringify(list)); } catch (e) {} };
+  var STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.75 5.6 6.15.9-4.45 4.33 1.05 6.12L12 16.87l-5.5 2.9 1.05-6.12L3.1 9.3l6.15-.9z"/></svg>';
+  var noteTimer = 0;
+  function showNote(text) {
+    var n = document.getElementById("note");
+    n.textContent = text;
+    clearTimeout(noteTimer);
+    if (text) noteTimer = setTimeout(function () { n.textContent = ""; }, 4000);
+  }
+
   function render() {
     document.getElementById("mode-live").setAttribute("aria-pressed", mode === "live");
     document.getElementById("mode-test").setAttribute("aria-pressed", mode === "test");
-    document.getElementById("grid").innerHTML = games.map(function (g) {
+    var keys = games.map(keyOf);
+    var favs = mode === "live" ? cleanFavs(loadFavs(), keys) : []; // the Test tab keeps the plain order, no stars
+    var tile = function (g) {
       var path = mode === "live" ? safePath(g.path) : null;
       var info = path && built ? built[gameOf(path)] : null;
       var closed = path && built && !(info && (info.live || onDraft)); // not live yet (or not in this build)
@@ -130,13 +188,44 @@ h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .02em; color:
       else if (closed) build = '<span class="build">not live yet</span>';
       var inner = iconFor(g) + '<span class="name">' + esc(g.name) + '</span>' + build;
       var tip = mode === "test" && g.testDate ? ' title="Test deployed ' + esc(g.testDate) + '"' : "";
-      return url
+      var app = url
         ? '<a class="app" href="' + esc(href) + '" target="_blank" rel="noopener"' + tip + '>' + inner + '</a>'
         : '<span class="app off">' + inner + '</span>';
-    }).join("");
+      var star = "";
+      if (mode === "live") {
+        var on = favs.indexOf(keyOf(g)) !== -1;
+        star = '<button type="button" class="star" data-fav="' + esc(keyOf(g)) + '" aria-pressed="' + on + '" aria-label="'
+          + (on ? "Unpin " + esc(g.name) + " from favorites" : "Pin " + esc(g.name) + " to favorites") + '">' + STAR + '</button>';
+      }
+      return '<div class="tile">' + app + star + '</div>';
+    };
+    var pinned = favs.map(function (k) { return games[keys.indexOf(k)]; });
+    var rest = games.filter(function (g, i) { return favs.indexOf(keys[i]) === -1; });
+    document.getElementById("fav-grid").innerHTML = pinned.map(tile).join("");
+    document.getElementById("favs").hidden = !pinned.length;
+    document.getElementById("grid").innerHTML = rest.map(tile).join("");
+    if (mode !== "live") showNote("");
     document.getElementById("cap").textContent = (mode === "live" ? "Tap a game to open its live version." : "Tap a game to open its newest test version.")
+      + (mode === "live" && !favs.length && games.length ? " Tap a star to pin up to 4 favorites at the top." : "")
       + (updated ? " List updated " + updated + "." : "");
   }
+
+  document.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest(".star") : null;
+    if (!b) return;
+    e.preventDefault();
+    var key = b.getAttribute("data-fav");
+    var r = toggleFav(cleanFavs(loadFavs(), games.map(keyOf)), key);
+    if (r.full) { showNote("You can pin 4 favorites. Tap a gold star to unpin one first."); return; }
+    saveFavs(r.list);
+    showNote("");
+    render();
+    // Keyboard users keep their place on the same game's star after it moves.
+    if (e.detail === 0) {
+      var again = Array.prototype.filter.call(document.querySelectorAll(".star"), function (s) { return s.getAttribute("data-fav") === key; })[0];
+      if (again) again.focus();
+    }
+  });
 
   function setMode(m) {
     mode = m;

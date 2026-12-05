@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.0\.7">/);
+  assert.match(html, /<meta name="version" content="2\.1\.0">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
