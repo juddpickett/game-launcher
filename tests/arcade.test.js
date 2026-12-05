@@ -47,8 +47,8 @@ const roomCookie = async (slug, room) => ROOM_COOKIE + "=" + (await makeRoomCook
 const run = (path, opts, over, ctx) => handleLauncher(req(path, opts), ctx || prod, deps(over));
 
 // ---------- the list ----------
-test("arcade.json: 16 games, unique folders, room codes that compile, none clash with launcher paths", () => {
-  assert.equal(arcadeJson.games.length, 16);
+test("arcade.json: 17 games, unique folders, room codes that compile, none clash with launcher paths", () => {
+  assert.equal(arcadeJson.games.length, 17);
   const slugs = arcadeJson.games.map((g) => g.slug);
   assert.equal(new Set(slugs).size, slugs.length);
   assert.deepEqual(Object.keys(arcade).sort(), slugs.slice().sort());
@@ -214,9 +214,9 @@ test("edge function: imports the game list and hands the static file to the gate
 // ---------- the live switch ----------
 // The same list with Parables marked not live, to test the switch now that every game is live.
 const held = { arcade: arcadeGames({ games: arcadeJson.games.map((g) => (g.slug === "parables" ? Object.assign({}, g, { live: false }) : g)) }) };
-test("live switch: all 16 games live (Let There Be Rows since 2.0.3, Verse Race and Reversal Daily since 2.0.4, Bible 9s and Sprocket 3D since 2.0.7)", () => {
+test("live switch: all 17 games live (Let There Be Rows since 2.0.3, Verse Race and Reversal Daily since 2.0.4, Bible 9s and Sprocket 3D since 2.0.7, Casting Lots since 2.0.8)", () => {
   const live = arcadeJson.games.filter((g) => g.live === true).map((g) => g.slug).sort();
-  assert.deepEqual(live, ["2-by-2", "bible-9s", "daily-duel", "falling-tablets", "liquid-sort", "liquid-sort-bible", "mini-mischief", "parables", "reversal", "reversal-daily", "reversal-gold", "scroll-road", "sprocket", "sprocket3d", "verse-race", "word-duel"]);
+  assert.deepEqual(live, ["2-by-2", "bible-9s", "casting-lots", "daily-duel", "falling-tablets", "liquid-sort", "liquid-sort-bible", "mini-mischief", "parables", "reversal", "reversal-daily", "reversal-gold", "scroll-road", "sprocket", "sprocket3d", "verse-race", "word-duel"]);
   for (const g of arcadeJson.games) assert.equal(typeof g.live, "boolean", g.slug + " needs live: true or false");
   assert.equal(arcadeGames({ games: [{ slug: "x" }] }).x.live, false); // missing = not live
 });
@@ -241,8 +241,10 @@ test("live switch: a game not marked live is closed on the live site, signed in 
   assert.equal((await run("/reversal-daily/", { cookie })).status, 200);
   assert.equal((await run("/bible-9s/", { cookie })).status, 200);
   assert.equal((await run("/sprocket3d/", { cookie })).status, 200);
+  assert.equal((await run("/casting-lots/", { cookie })).status, 200);
   assert.match(await (await run("/bible-9s/")).text(), /type="password"/);
   assert.match(await (await run("/sprocket3d/")).text(), /type="password"/);
+  assert.match(await (await run("/casting-lots/")).text(), /type="password"/);
   assert.match(await (await run("/parables/lost-coin/")).text(), /type="password"/); // signed out: the password page, like every live game
 });
 
@@ -312,6 +314,28 @@ test("Bible 9s: live on the launcher, Test on the latest bible-9s draft", () => 
   assert.match(sym, /#2F4A3A/);
   assert.match(sym, /#E0A21A/);
   assert.match(sym, /translate\(36\.5 39\)/);
+});
+
+test("Casting Lots: live on the launcher in /casting-lots/, built from main with only the game's files", () => {
+  const entry = games.games.find((g) => g.id === "casting-lots");
+  assert.ok(entry);
+  assert.equal(entry.name, "Casting Lots");
+  assert.equal(entry.path, "/casting-lots/");
+  assert.equal(entry.liveUrl, null);
+  assert.equal(entry.testUrl, "https://v0-1-0-a95dd47--casting-lots-pickett.netlify.app");
+  assert.equal(entry.testBuild, "v0.1.0 (a95dd47)");
+  const row = arcadeJson.games.find((g) => g.slug === "casting-lots");
+  assert.ok(row);
+  assert.equal(row.live, true);
+  assert.equal(row.repo, "casting-lots");
+  assert.equal(row.ref, "main");
+  assert.equal(row.dir, "");
+  assert.deepEqual(row.include, ["index.html", "css", "js", "data", "img"]);
+  assert.equal(row.rooms, false);
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const sym = (html.match(/<symbol id="i-casting-lots"[^>]*>.*?<\/symbol>/s) || [""])[0];
+  assert.match(sym, /rx="14"/);
+  assert.match(sym, /#A0522D/); // the clay pot
 });
 
 test("launcher icons: Reversal Gold chip, Scroll Road two sheep, Mini Mischief glasses on teal", () => {

@@ -15,9 +15,9 @@ Game repos: merge to main as usual. **Don't deploy the games' own Netlify sites 
 as they are. The build takes each game's `main` (the `ref` in arcade.json), so a game's open PR isn't included until
 it's merged.
 
-**Which games are live** is set in arcade.json: `"live": true` or `false`. Today all 14 are live (Sprocket, 2-by-2, Word
+**Which games are live** is set in arcade.json: `"live": true` or `false`. Today all 17 are live (Sprocket, Sprocket 3D, 2-by-2, Word
 Duel, Daily Duel, Scroll Road, Mini Mischief, Reversal, Reversal Gold, Reversal Daily, Liquid Sort, Liquid Sort Bible, Parables, Let
-There Be Rows in `/falling-tablets/`, Verse Race); none
+There Be Rows in `/falling-tablets/`, Verse Race, Bible 9s, Casting Lots in `/casting-lots/`); none
 is `false` now. Parables is one game with four levels (Sower, Lost Sheep, Lost Coin, Prodigal Son) in `/parables/`; a
 new parables level needs its folder added to Parables' `include` in arcade.json, or the build stops on the link to it.
 A `false` game is still built and opens on drafts (so you can test it there), but the

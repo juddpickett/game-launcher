@@ -97,6 +97,10 @@
     {
       "slug": "bible-9s", "live": true, "name": "Bible 9s", "repo": "bible-9s", "ref": "main", "dir": "site", "oldSite": "bible-9s-pickett",
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
+    },
+    {
+      "slug": "casting-lots", "live": true, "name": "Casting Lots", "repo": "casting-lots", "ref": "main", "dir": "", "include": ["index.html", "css", "js", "data", "img"],
+      "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     }
   ]
 }
