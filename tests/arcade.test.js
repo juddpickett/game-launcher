@@ -47,8 +47,8 @@ const roomCookie = async (slug, room) => ROOM_COOKIE + "=" + (await makeRoomCook
 const run = (path, opts, over, ctx) => handleLauncher(req(path, opts), ctx || prod, deps(over));
 
 // ---------- the list ----------
-test("arcade.json: 14 games, unique folders, room codes that compile, none clash with launcher paths", () => {
-  assert.equal(arcadeJson.games.length, 14);
+test("arcade.json: 16 games, unique folders, room codes that compile, none clash with launcher paths", () => {
+  assert.equal(arcadeJson.games.length, 16);
   const slugs = arcadeJson.games.map((g) => g.slug);
   assert.equal(new Set(slugs).size, slugs.length);
   assert.deepEqual(Object.keys(arcade).sort(), slugs.slice().sort());
@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.0\.6">/);
+  assert.match(html, /<meta name="version" content="2\.0\.7">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -214,9 +214,9 @@ test("edge function: imports the game list and hands the static file to the gate
 // ---------- the live switch ----------
 // The same list with Parables marked not live, to test the switch now that every game is live.
 const held = { arcade: arcadeGames({ games: arcadeJson.games.map((g) => (g.slug === "parables" ? Object.assign({}, g, { live: false }) : g)) }) };
-test("live switch: all 14 games live (Let There Be Rows since 2.0.3, Verse Race and Reversal Daily since 2.0.4)", () => {
+test("live switch: all 16 games live (Let There Be Rows since 2.0.3, Verse Race and Reversal Daily since 2.0.4, Bible 9s and Sprocket 3D since 2.0.7)", () => {
   const live = arcadeJson.games.filter((g) => g.live === true).map((g) => g.slug).sort();
-  assert.deepEqual(live, ["2-by-2", "daily-duel", "falling-tablets", "liquid-sort", "liquid-sort-bible", "mini-mischief", "parables", "reversal", "reversal-daily", "reversal-gold", "scroll-road", "sprocket", "verse-race", "word-duel"]);
+  assert.deepEqual(live, ["2-by-2", "bible-9s", "daily-duel", "falling-tablets", "liquid-sort", "liquid-sort-bible", "mini-mischief", "parables", "reversal", "reversal-daily", "reversal-gold", "scroll-road", "sprocket", "sprocket3d", "verse-race", "word-duel"]);
   for (const g of arcadeJson.games) assert.equal(typeof g.live, "boolean", g.slug + " needs live: true or false");
   assert.equal(arcadeGames({ games: [{ slug: "x" }] }).x.live, false); // missing = not live
 });
@@ -239,6 +239,10 @@ test("live switch: a game not marked live is closed on the live site, signed in 
   assert.equal((await run("/parables/prodigal-son/index.html", { cookie })).status, 200);
   assert.equal((await run("/verse-race/", { cookie })).status, 200);
   assert.equal((await run("/reversal-daily/", { cookie })).status, 200);
+  assert.equal((await run("/bible-9s/", { cookie })).status, 200);
+  assert.equal((await run("/sprocket3d/", { cookie })).status, 200);
+  assert.match(await (await run("/bible-9s/")).text(), /type="password"/);
+  assert.match(await (await run("/sprocket3d/")).text(), /type="password"/);
   assert.match(await (await run("/parables/lost-coin/")).text(), /type="password"/); // signed out: the password page, like every live game
 });
 
@@ -272,27 +276,35 @@ test("Parables: one entry in the launcher and the build, with all four levels", 
   assert.match(html, /<symbol id="i-bible-9s"/);
 });
 
-test("Sprocket 3D: test-only card, no live path or arcade folder", () => {
+test("Sprocket 3D: live on the launcher, Test still on the v0.1.0 draft", () => {
   const entry = games.games.find((g) => g.id === "sprocket3d");
   assert.ok(entry);
   assert.equal(entry.name, "Sprocket 3D");
+  assert.equal(entry.path, "/sprocket3d/");
   assert.equal(entry.liveUrl, null);
-  assert.equal(entry.path, undefined);
-  assert.equal(entry.site, undefined);
   assert.equal(entry.testUrl, "https://v0-1-0-5528e49--sprocket3d-pickett.netlify.app");
-  assert.equal(arcadeJson.games.some((g) => g.slug === "sprocket3d"), false);
+  const row = arcadeJson.games.find((g) => g.slug === "sprocket3d");
+  assert.ok(row);
+  assert.equal(row.live, true);
+  assert.equal(row.repo, "sprocket3d");
+  assert.equal(row.ref, "main");
+  assert.equal(row.dir, "game");
 });
 
-test("Bible 9s: test-only card, no live path or arcade folder", () => {
+test("Bible 9s: live on the launcher, Test on the latest bible-9s draft", () => {
   const entry = games.games.find((g) => g.id === "bible-9s");
   assert.ok(entry);
   assert.equal(entry.name, "Bible 9s");
+  assert.equal(entry.path, "/bible-9s/");
   assert.equal(entry.liveUrl, null);
-  assert.equal(entry.path, undefined);
-  assert.equal(entry.site, undefined);
-  assert.equal(entry.testUrl, "https://v0-1-0-ed80e70--bible-9s-pickett.netlify.app");
-  assert.equal(entry.testBuild, "v0.1.0 (ed80e70)");
-  assert.equal(arcadeJson.games.some((g) => g.slug === "bible-9s"), false);
+  assert.equal(entry.testUrl, "https://v0-1-1-8673b7a--bible-9s-pickett.netlify.app");
+  assert.equal(entry.testBuild, "v0.1.1 (8673b7a)");
+  const row = arcadeJson.games.find((g) => g.slug === "bible-9s");
+  assert.ok(row);
+  assert.equal(row.live, true);
+  assert.equal(row.repo, "bible-9s");
+  assert.equal(row.ref, "main");
+  assert.equal(row.dir, "site");
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sym = (html.match(/<symbol id="i-bible-9s"[^>]*>.*?<\/symbol>/s) || [""])[0];
   assert.match(sym, /rx="14"/);
