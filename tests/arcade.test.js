@@ -115,6 +115,24 @@ test("signed in: room passes for online games (POST, same origin, right code sha
   assert.equal((await run("/liquid-sort/gate/room-pass?room=ABCDE", { cookie, method: "POST", page: false }, { env: { ROOM_KEY: "" } })).status, 503);
 });
 
+// v2.1.2: Verse Race v0.5.0 asks its folder's gate/room-pass when a room is made, with 5-letter codes from
+// ABCDEFGHJKMNPQRSTUVWXYZ23456789 (no I, L, O, 0 or 1); its invite links are ?room=CODE, plus &b=N for the relay.
+test("Verse Race: room passes for its codes, and its invite link opens that room for a guest", async () => {
+  const cookie = await signedIn();
+  const ok = await run("/verse-race/gate/room-pass?room=k7pq2", { cookie, method: "POST", page: false, headers: { origin: ORIGIN } });
+  assert.equal(ok.status, 200);
+  assert.ok((await ok.json()).rp);
+  for (const bad of ["ABCDI", "ABCD0", "ABCDL", "ABCD"]) assert.equal((await run("/verse-race/gate/room-pass?room=" + bad, { cookie, method: "POST", page: false })).status, 400, bad);
+  const rp = await makeRoomPass(RK, "verse-race", "K7PQ2", NOW);
+  const r = await run("/verse-race/?room=K7PQ2&b=1&rp=" + rp);
+  assert.equal(r.status, 303);
+  assert.equal(r.headers.get("location"), "/verse-race/?room=K7PQ2&b=1");
+  const guest = await roomCookie("verse-race", "K7PQ2");
+  assert.equal(await (await run("/verse-race/?room=K7PQ2&b=1", { cookie: guest })).text(), "FILE");
+  assert.equal(await (await run("/verse-race/verses.json?v=0.5.0", { cookie: guest, page: false })).text(), "FILE");
+  assert.equal((await run("/verse-race/debug.html", { cookie: guest })).status, 403);
+});
+
 // ---------- invite links and room guests ----------
 test("invite link: a room pass becomes a room cookie for that game and room, and leaves the address", async () => {
   const rp = await makeRoomPass(RK, "liquid-sort", "ABCDE", NOW);
