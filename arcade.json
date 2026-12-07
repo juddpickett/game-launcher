@@ -88,7 +88,7 @@
     },
     {
       "slug": "verse-race", "live": true, "name": "Verse Race", "repo": "verse-race", "ref": "main", "dir": "site",
-      "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
+      "rooms": true, "roomRe": "^[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{5}$"
     },
     {
       "slug": "reversal-daily", "live": true, "name": "Reversal Daily", "repo": "reversal-daily", "ref": "main", "dir": "site", "oldSite": "reversal-daily-pickett",
