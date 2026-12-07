@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.1\.2">/);
+  assert.match(html, /<meta name="version" content="2\.1\.4">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -325,7 +325,8 @@ test("Bible 9s: live on the launcher, Test on the latest bible-9s draft", () => 
   assert.ok(row);
   assert.equal(row.live, true);
   assert.equal(row.repo, "bible-9s");
-  assert.equal(row.ref, "main");
+  // PREVIEW ONLY (v2.1.4): this branch builds Bible 9s from bible-9s PR 10 (claude/v0.4.1). Main keeps "main".
+  assert.equal(row.ref, "claude/v0.4.1");
   assert.equal(row.dir, "site");
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sym = (html.match(/<symbol id="i-bible-9s"[^>]*>.*?<\/symbol>/s) || [""])[0];

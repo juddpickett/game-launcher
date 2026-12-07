@@ -95,7 +95,8 @@
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     },
     {
-      "slug": "bible-9s", "live": true, "name": "Bible 9s", "repo": "bible-9s", "ref": "main", "dir": "site", "oldSite": "bible-9s-pickett",
+      "slug": "bible-9s", "live": true, "name": "Bible 9s", "repo": "bible-9s", "ref": "claude/v0.4.1", "dir": "site", "oldSite": "bible-9s-pickett",
+      "previewOnly": "PREVIEW ONLY (launcher PR v2.1.4): builds Bible 9s v0.4.1 from bible-9s PR 10's branch. Never merge this into main; main builds every game from main.",
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     },
     {
