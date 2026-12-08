@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="version" content="2.1.5">
+<meta name="version" content="2.1.6">
 <title>Game Launchpad</title>
 <meta name="description" content="A private launchpad for live and test games.">
 <meta name="theme-color" content="#1a2230">
@@ -135,6 +135,10 @@ h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .02em; color:
   var safePath = function (p) { return typeof p === "string" && /^(\/[a-z0-9][a-z0-9-]*)+\/$/.test(p) ? p : null; };
   // Real live site vs a draft (xxx--game-launchpad-pickett.netlify.app): drafts open every game, for testing.
   var onDraft = location.hostname.indexOf("--") !== -1;
+  // v2.1.6: the Test tab opens each game's folder on the newest test build, the one the PR watcher builds at the
+  // "latest" alias. No hand-kept test links in games.json any more, so the Test tab can't fall behind.
+  var TEST_SITE = "https://latest--game-launchpad-pickett.netlify.app";
+  var onTestSite = location.hostname.indexOf("latest--") === 0;
   var gameOf = function (p) { return p.split("/")[1]; }; // "/parables/lost-sheep/" belongs to "parables"
   var built = null; // arcade-build.json: which games are live, and their versions
   var hue = function (s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360; return h; };
@@ -186,15 +190,17 @@ h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .02em; color:
       var info = path && built ? built[gameOf(path)] : null;
       var closed = path && built && !(info && (info.live || onDraft)); // not live yet (or not in this build)
       if (closed) path = null;
-      var url = path || (closed ? null : safeUrl(mode === "live" ? g.liveUrl : g.testUrl));
+      var testPath = mode === "test" ? safePath(g.path) : null;
+      var url = path || (closed ? null : mode === "live" ? safeUrl(g.liveUrl) : testPath ? (onTestSite ? testPath : TEST_SITE + testPath) : null);
       // v2.0: live games open in their folder on this site. (v1.4's /go pass is only for games still on their own site.)
       var href = path || (url && mode === "live" && /^[a-z0-9-]+$/.test(g.site || "") ? "/go?game=" + encodeURIComponent(g.site) : url);
       var build = "";
-      if (mode === "test") build = '<span class="build">' + (url ? esc(g.testBuild || "no build #") : "no test yet") + '</span>';
+      var testInfo = testPath && onTestSite && built ? built[gameOf(testPath)] : null; // versions are only known on the test build itself
+      if (mode === "test") build = '<span class="build">' + (!url ? "no test yet" : testInfo && (testInfo.version || testInfo.sha) ? esc(testInfo.version ? "v" + String(testInfo.version).replace(/^v/, "") : String(testInfo.sha)) : "newest build") + '</span>';
       else if (path && info) build = '<span class="build">' + esc((info.version ? "v" + String(info.version).replace(/^v/, "") : String(info.sha || "")) + (info.live ? "" : " · draft")) + '</span>';
       else if (closed) build = '<span class="build">not live yet</span>';
       var inner = iconFor(g) + '<span class="name">' + esc(g.name) + '</span>' + build;
-      var tip = mode === "test" && g.testDate ? ' title="Test deployed ' + esc(g.testDate) + '"' : "";
+      var tip = mode === "test" && url ? ' title="Opens the newest test build"' : "";
       var app = url
         ? '<a class="app" href="' + esc(href) + '" target="_blank" rel="noopener"' + tip + '>' + inner + '</a>'
         : '<span class="app off">' + inner + '</span>';

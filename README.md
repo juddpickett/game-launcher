@@ -4,7 +4,8 @@ One page with an icon per game. Since v2.0 the launcher and **every game live on
 (game-launchpad-pickett, site id a746b999-aebf-466c-8a33-91bba2f83b9a): the launcher at `/`, each game in its own
 folder (`/word-duel/`, `/liquid-sort-bible/`, ...). One password opens everything, and **one production deploy (15
 credits) publishes the launcher and all the games together.** The Live tab opens each game's folder, with its version
-under the icon; the Test tab still opens each game's newest test deploy.
+under the icon; the Test tab opens each game's folder on the newest test build
+(https://latest--game-launchpad-pickett.netlify.app, which the PR watcher rebuilds for each new launcher PR).
 
 Files: index.html (the page), games.json (the icons), arcade.json (which games go on the site, from which repo and
 branch), scripts/build-arcade.mjs (collects the games into build/).
@@ -26,8 +27,9 @@ yet". To put a game live: set `"live": true`, commit, build, publish.
 
 1. In your game-launcher clone: `git pull`, then `npm ci` (first time, or when package-lock.json changes).
 2. Build: `node scripts/build-arcade.mjs` (clones each game's branch from arcade.json), or
-   `node scripts/build-arcade.mjs --src ~/code` to use your existing clones (it notes any clone that isn't on the
-   right branch or has uncommitted changes). It lists each game as LIVE or draft only, and must end with **BUILD OK**. If it says **STOPPED**, nothing is
+   `node scripts/build-arcade.mjs --src ~/code` to use your existing clones (it **stops** if a clone isn't on the
+   right branch or has uncommitted changes, so a publish always matches a commit; `--allow-dirty` builds it anyway,
+   for a draft only). It lists each game as LIVE or draft only, and must end with **BUILD OK**. If it says **STOPPED**, nothing is
    deployed: it lists what to fix (a missing file, a fix in arcade.json that no longer matches a game's code, or an
    address that starts at the site root).
 3. Free test (a draft, no credits):
