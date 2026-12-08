@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.1\.3">/);
+  assert.match(html, /<meta name="version" content="2\.1\.5">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -263,11 +263,11 @@ test("launcher page: games not live show 'not live yet' on the real site and ope
   assert.match(html, /not live yet/);
 });
 
-test("Parables: one entry in the launcher and the build, with all five levels", () => {
+test("Parables: one entry in the launcher and the build, with all six levels", () => {
   const p = arcadeJson.games.filter((g) => g.repo === "sower-parables");
   assert.equal(p.length, 1);
   assert.equal(p[0].slug, "parables");
-  for (const f of ["index.html", "lost-sheep", "lost-coin", "prodigal-son", "good-samaritan"]) assert.ok(p[0].include.includes(f), f);
+  for (const f of ["index.html", "lost-sheep", "lost-coin", "prodigal-son", "good-samaritan", "wise-foolish-builders"]) assert.ok(p[0].include.includes(f), f);
   const list = JSON.parse(fs.readFileSync(new URL("../games.json", import.meta.url), "utf8")).games;
   assert.deepEqual(list.filter((g) => g.site === "sower-pickett").map((g) => g.path), ["/parables/"]);
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
