@@ -19,7 +19,7 @@ it's merged.
 **Which games are live** is set in arcade.json: `"live": true` or `false`. Today all 17 are live (Sprocket, Sprocket 3D, 2-by-2, Word
 Duel, Daily Duel, Scroll Road, Mini Mischief, Reversal, Reversal Gold, Reversal Daily, Liquid Sort, Liquid Sort Bible, Parables, Let
 There Be Rows in `/falling-tablets/`, Verse Race, Bible 9s, Casting Lots in `/casting-lots/`); none
-is `false` now. Parables is one game with six levels (Sower, Lost Sheep, Lost Coin, Prodigal Son, Good Samaritan, Wise and Foolish Builders) in `/parables/`; a
+is `false` now. Parables is one game with seven levels (Sower, Lost Sheep, Lost Coin, Prodigal Son, Good Samaritan, Wise and Foolish Builders, Talents) in `/parables/`; a
 new parables level needs its folder added to Parables' `include` in arcade.json, or the build stops on the link to it.
 A `false` game is still built and opens on drafts (so you can test it there), but the
 **live site refuses it**, signed in or not, even though its files are deployed. On the launcher it shows "not live
