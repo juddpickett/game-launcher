@@ -68,7 +68,8 @@
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     },
     {
-      "slug": "sprocket3d", "live": true, "name": "Sprocket 3D", "repo": "sprocket3d", "ref": "main", "dir": "game", "oldSite": "sprocket3d-pickett",
+      "slug": "sprocket3d", "live": true, "name": "Sprocket 3D", "repo": "sprocket3d", "ref": "claude/v0.8.1", "dir": "game", "oldSite": "sprocket3d-pickett",
+      "previewOnly": "PREVIEW ONLY (launcher PR v2.1.9): builds Sprocket 3D v0.8.1 from sprocket3d PR 17's branch (it carries PR 16's v0.8.0 too). Never merge this into main; main builds every game from main.",
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     },
     {

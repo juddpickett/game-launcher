@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.1\.7">/);
+  assert.match(html, /<meta name="version" content="2\.1\.9">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -320,7 +320,7 @@ test("Sprocket 3D: live on the launcher, Test on the newest test build", () => {
   assert.ok(row);
   assert.equal(row.live, true);
   assert.equal(row.repo, "sprocket3d");
-  assert.equal(row.ref, "main");
+  assert.equal(row.ref, "claude/v0.8.1"); // PREVIEW ONLY (v2.1.9): sprocket3d PR 17's branch; main builds from "main"
   assert.equal(row.dir, "game");
 });
 
