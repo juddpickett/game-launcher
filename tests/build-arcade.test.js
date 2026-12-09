@@ -116,6 +116,8 @@ test("root-address and link finders", () => {
   assert.equal(hits.length, 7); // fetch(/api) and location.href each match two patterns: flagged twice, never missed
   assert.deepEqual(localLinks('<script src="a.js?v=2"></script><a href="https://x.y/z">x</a><a href="#top">t</a><img src="data:image/png;base64,AA"><link href="c/d.css">', "html"), ["a.js", "c/d.css"]);
   assert.deepEqual(localLinks("a{background:url('../i/x.png')} b{fill:url(%23g)}", "css"), ["../i/x.png"]);
+  // v2.1.4: Bible 9s v0.4.1's debug page draws pictures with canvas.toDataURL('image/png'); that isn't a link.
+  assert.deepEqual(localLinks("<script>img.src = c.toDataURL('image/png'); x.style.background = 'url(a.png)';</script>", "html"), ["a.png"]);
   assert.equal(prefixHeaders("/*\n  Cache-Control: no-cache\n/js/*\n  X: y", "game"), "/game/*\n  Cache-Control: no-cache\n/game/js/*\n  X: y");
 });
 

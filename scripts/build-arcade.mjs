@@ -128,7 +128,8 @@ export function localLinks(text, kind) {
     const re = /<(?:script|img|link|source|audio|video|iframe|a)\b[^>]*?\b(?:src|href)\s*=\s*["']([^"']+)["']/gi;
     let m; while ((m = re.exec(text))) add(m[1].trim());
   }
-  const css = /url\(\s*["']?([^)"']+)["']?\s*\)/gi;
+  // A CSS url(...), not a script call that ends in "url(" like canvas.toDataURL('image/png') (case-insensitive match).
+  const css = /(?<![\w$.])url\(\s*["']?([^)"']+)["']?\s*\)/gi;
   let m; while ((m = css.exec(text))) add(m[1].trim());
   return out;
 }
