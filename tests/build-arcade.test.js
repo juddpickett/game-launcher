@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { build, rootAddresses, localLinks, prefixHeaders } from "../scripts/build-arcade.mjs";
+import { execFileSync } from "node:child_process";
+import { build, parseArgs, rootAddresses, localLinks, prefixHeaders } from "../scripts/build-arcade.mjs";
 
 function write(root, files) {
   for (const [rel, text] of Object.entries(files)) {
@@ -116,6 +117,8 @@ test("root-address and link finders", () => {
   assert.equal(hits.length, 7); // fetch(/api) and location.href each match two patterns: flagged twice, never missed
   assert.deepEqual(localLinks('<script src="a.js?v=2"></script><a href="https://x.y/z">x</a><a href="#top">t</a><img src="data:image/png;base64,AA"><link href="c/d.css">', "html"), ["a.js", "c/d.css"]);
   assert.deepEqual(localLinks("a{background:url('../i/x.png')} b{fill:url(%23g)}", "css"), ["../i/x.png"]);
+  // v2.1.4: Bible 9s v0.4.1's debug page draws pictures with canvas.toDataURL('image/png'); that isn't a link.
+  assert.deepEqual(localLinks("<script>img.src = c.toDataURL('image/png'); x.style.background = 'url(a.png)';</script>", "html"), ["a.png"]);
   assert.equal(prefixHeaders("/*\n  Cache-Control: no-cache\n/js/*\n  X: y", "game"), "/game/*\n  Cache-Control: no-cache\n/game/js/*\n  X: y");
 });
 
@@ -125,4 +128,28 @@ test("the real arcade.json: every game's files would be copied from a folder tha
     assert.ok(g.dir === "" ? Array.isArray(g.include) && g.include.indexOf("index.html") !== -1 : !g.include, g.slug + ": root games list what to include; folder games copy the folder");
     if (g.api) assert.ok(g.api.paths.every((p) => p.indexOf("/api/") === 0), g.slug);
   }
+});
+
+// v2.1.6: a --src clone with uncommitted changes, or on another branch than arcade.json says, stops the build.
+test("--src: stops on a clone with uncommitted changes or on the wrong branch, unless --allow-dirty", () => {
+  const f = fixture();
+  const sh = (args, cwd) => execFileSync("git", args, { cwd, stdio: "ignore" });
+  for (const repo of ["alpha", "beta"]) {
+    const dir = path.join(f.src, repo);
+    sh(["init", "-q", "-b", "main"], dir);
+    sh(["-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"], dir);
+    sh(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "start"], dir);
+  }
+  const clean = build({ src: f.src, out: f.out, manifest: f.mf });
+  assert.deepEqual(clean.problems, []);
+  fs.writeFileSync(path.join(f.src, "alpha", "site", "js", "app.js"), "fetch('/gate/room-pass?room=' + code); // edited");
+  sh(["checkout", "-q", "-b", "other"], path.join(f.src, "beta"));
+  const res = build({ src: f.src, out: f.out, manifest: f.mf });
+  const all = res.problems.join("\n");
+  assert.match(all, /alpha: the clone in --src doesn't match a commit on main \(has uncommitted changes\)/);
+  assert.match(all, /beta: the clone in --src doesn't match a commit on main \(on branch other, arcade.json says main\)/);
+  const allowed = build({ src: f.src, out: f.out, manifest: f.mf, allowDirty: true });
+  assert.deepEqual(allowed.problems, []);
+  assert.deepEqual(allowed.report.find((r) => r.slug === "alpha").notes, ["has uncommitted changes"]);
+  assert.equal(parseArgs(["--allow-dirty"]).allowDirty, true);
 });

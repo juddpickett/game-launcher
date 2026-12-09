@@ -4,6 +4,9 @@
 //
 //   node scripts/build-arcade.mjs                    clone each game's "ref" (needs GitHub access, like git clone)
 //   node scripts/build-arcade.mjs --src ~/code       use your existing clones in ~/code/<repo> instead (as they are now)
+//                                                    (stops if a clone has uncommitted changes or is on another branch
+//                                                    than arcade.json says; add --allow-dirty to build it anyway, for a
+//                                                    draft only: a live publish should always match a commit)
 //   node scripts/build-arcade.mjs --only word-duel   build just some games (comma list), handy while testing
 //
 // Then, from build/:   netlify deploy --site a746b999-aebf-466c-8a33-91bba2f83b9a --dir site            (free draft)
@@ -30,6 +33,7 @@ export function parseArgs(argv) {
     else if (a === "--only") o.only = argv[++i].split(",").map((s) => s.trim()).filter(Boolean);
     else if (a === "--manifest") o.manifest = path.resolve(argv[++i]);
     else if (a === "--no-launcher") o.noLauncher = true;
+    else if (a === "--allow-dirty") o.allowDirty = true;
     else throw new Error("unknown option " + a);
   }
   return o;
@@ -128,7 +132,8 @@ export function localLinks(text, kind) {
     const re = /<(?:script|img|link|source|audio|video|iframe|a)\b[^>]*?\b(?:src|href)\s*=\s*["']([^"']+)["']/gi;
     let m; while ((m = re.exec(text))) add(m[1].trim());
   }
-  const css = /url\(\s*["']?([^)"']+)["']?\s*\)/gi;
+  // A CSS url(...), not a script call that ends in "url(" like canvas.toDataURL('image/png') (case-insensitive match).
+  const css = /(?<![\w$.])url\(\s*["']?([^)"']+)["']?\s*\)/gi;
   let m; while ((m = css.exec(text))) add(m[1].trim());
   return out;
 }
@@ -230,6 +235,9 @@ export function build(opts) {
   const report = [], problems = [], headers = [];
   for (const g of games) {
     const src = sourceFor(g, opts);
+    // v2.1.6: a --src clone that doesn't match a commit on the right branch stops the build (a live publish
+    // would match no commit). --allow-dirty turns this back into a NOTE, for drafts.
+    if (src.notes.length && !opts.allowDirty) problems.push(`${g.slug}: the clone in --src doesn't match a commit on ${g.ref} (${src.notes.join("; ")}). Commit or switch branch first, or add --allow-dirty for a draft only`);
     const from = path.join(src.dir, g.dir || "");
     const gameOut = path.join(site, g.slug);
     const files = [];

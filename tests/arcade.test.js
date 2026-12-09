@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.1\.2">/);
+  assert.match(html, /<meta name="version" content="2\.1\.7">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -282,11 +282,23 @@ test("launcher page: games not live show 'not live yet' on the real site and ope
   assert.match(html, /not live yet/);
 });
 
-test("Parables: one entry in the launcher and the build, with all five levels", () => {
+test("Test tab (v2.1.6): opens each game's folder on the newest test build, no hand-kept test links", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /var TEST_SITE = "https:\/\/latest--game-launchpad-pickett\.netlify\.app";/);
+  assert.match(html, /onTestSite \? testPath : TEST_SITE \+ testPath/);
+  assert.doesNotMatch(html, /g\.testUrl|g\.testBuild|g\.testDate/);
+  const list = JSON.parse(fs.readFileSync(new URL("../games.json", import.meta.url), "utf8")).games;
+  for (const g of list) {
+    for (const k of ["testUrl", "testBuild", "testDate"]) assert.equal(g[k], undefined, g.id + " still has " + k);
+    assert.match(g.path, /^(\/[a-z0-9][a-z0-9-]*)+\/$/, g.id + " needs a folder path for the Test tab");
+  }
+});
+
+test("Parables: one entry in the launcher and the build, with all six levels", () => {
   const p = arcadeJson.games.filter((g) => g.repo === "sower-parables");
   assert.equal(p.length, 1);
   assert.equal(p[0].slug, "parables");
-  for (const f of ["index.html", "lost-sheep", "lost-coin", "prodigal-son", "good-samaritan"]) assert.ok(p[0].include.includes(f), f);
+  for (const f of ["index.html", "lost-sheep", "lost-coin", "prodigal-son", "good-samaritan", "wise-foolish-builders"]) assert.ok(p[0].include.includes(f), f);
   const list = JSON.parse(fs.readFileSync(new URL("../games.json", import.meta.url), "utf8")).games;
   assert.deepEqual(list.filter((g) => g.site === "sower-pickett").map((g) => g.path), ["/parables/"]);
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
@@ -297,14 +309,13 @@ test("Parables: one entry in the launcher and the build, with all five levels", 
   assert.match(html, /<symbol id="i-bible-9s"/);
 });
 
-test("Sprocket 3D: live on the launcher, Test on the v0.2.0 main draft", () => {
+test("Sprocket 3D: live on the launcher, Test on the newest test build", () => {
   const entry = games.games.find((g) => g.id === "sprocket3d");
   assert.ok(entry);
   assert.equal(entry.name, "Sprocket 3D");
   assert.equal(entry.path, "/sprocket3d/");
   assert.equal(entry.liveUrl, null);
-  assert.equal(entry.testUrl, "https://v0-2-0-e334288--sprocket3d-pickett.netlify.app");
-  assert.equal(entry.testBuild, "v0.2.0 (e334288)");
+  assert.equal(entry.testUrl, undefined); // v2.1.6: the Test tab opens the folder on the newest test build
   const row = arcadeJson.games.find((g) => g.slug === "sprocket3d");
   assert.ok(row);
   assert.equal(row.live, true);
@@ -313,14 +324,13 @@ test("Sprocket 3D: live on the launcher, Test on the v0.2.0 main draft", () => {
   assert.equal(row.dir, "game");
 });
 
-test("Bible 9s: live on the launcher, Test on the latest bible-9s draft", () => {
+test("Bible 9s: live on the launcher, Test on the newest test build", () => {
   const entry = games.games.find((g) => g.id === "bible-9s");
   assert.ok(entry);
   assert.equal(entry.name, "Bible 9s");
   assert.equal(entry.path, "/bible-9s/");
   assert.equal(entry.liveUrl, null);
-  assert.equal(entry.testUrl, "https://v0-1-1-8673b7a--bible-9s-pickett.netlify.app");
-  assert.equal(entry.testBuild, "v0.1.1 (8673b7a)");
+  assert.equal(entry.testUrl, undefined); // v2.1.6: the Test tab opens the folder on the newest test build
   const row = arcadeJson.games.find((g) => g.slug === "bible-9s");
   assert.ok(row);
   assert.equal(row.live, true);
@@ -341,8 +351,7 @@ test("Casting Lots: live on the launcher in /casting-lots/, built from main with
   assert.equal(entry.name, "Casting Lots");
   assert.equal(entry.path, "/casting-lots/");
   assert.equal(entry.liveUrl, null);
-  assert.equal(entry.testUrl, "https://v0-1-0-a95dd47--casting-lots-pickett.netlify.app");
-  assert.equal(entry.testBuild, "v0.1.0 (a95dd47)");
+  assert.equal(entry.testUrl, undefined); // v2.1.6: the Test tab opens the folder on the newest test build
   const row = arcadeJson.games.find((g) => g.slug === "casting-lots");
   assert.ok(row);
   assert.equal(row.live, true);
