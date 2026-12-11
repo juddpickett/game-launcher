@@ -46,4 +46,4 @@ jobs:
         with:
           name: test-output
           path: test-output.txt
-          retention-days: 14
+          retention-days: 1
