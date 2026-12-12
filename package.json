@@ -1,7 +1,7 @@
 {
   "name": "game-launcher",
   "private": true,
-  "version": "2.1.7",
+  "version": "2.1.9",
   "description": "Game Launchpad: one page that opens every game, with one password for all of them.",
   "scripts": {
     "test": "node --test \"tests/*.test.js\"",
