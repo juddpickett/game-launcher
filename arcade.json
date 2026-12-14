@@ -113,6 +113,10 @@
     {
       "slug": "moto-racer-fp", "live": true, "name": "Moto Racer: Helmet Cam", "repo": "moto-racer-fp", "ref": "main", "dir": "", "include": ["index.html", "manifest.webmanifest", "css", "src", "assets"],
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
+    },
+    {
+      "slug": "shovel-guy", "live": true, "name": "Shovel Guy", "repo": "shovel-guy", "ref": "main", "dir": "site",
+      "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     }
   ]
 }
