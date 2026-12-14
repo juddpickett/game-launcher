@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-08",
+  "updated": "2026-12-14",
   "games": [
     { "id": "sprocket"  , "name": "Sprocket"      , "site": "spark-pickett"        , "path": "/sprocket/", "liveUrl": "https://spark-pickett.netlify.app/"             },
     { "id": "2by2"      , "name": "2-by-2"        , "site": "two-by-two-pickett"   , "path": "/2-by-2/", "liveUrl": "https://two-by-two-pickett.netlify.app/"        },
@@ -17,6 +17,9 @@
     { "id": "reversal-daily", "name": "Reversal Daily", "site": "reversal-daily-pickett", "path": "/reversal-daily/", "liveUrl": "https://reversal-daily-pickett.netlify.app/" },
     { "id": "sprocket3d", "name": "Sprocket 3D", "path": "/sprocket3d/", "liveUrl": null },
     { "id": "bible-9s", "name": "Bible 9s", "path": "/bible-9s/", "liveUrl": null },
-    { "id": "casting-lots", "name": "Casting Lots", "path": "/casting-lots/", "liveUrl": null }
+    { "id": "casting-lots", "name": "Casting Lots", "path": "/casting-lots/", "liveUrl": null },
+    { "id": "larder-ladder", "name": "Larder Ladder", "path": "/larder-ladder/", "liveUrl": null },
+    { "id": "moto-racer-eb", "name": "Moto Racer", "path": "/moto-racer-eb/", "liveUrl": null },
+    { "id": "moto-racer-fp", "name": "Moto Racer: Helmet Cam", "path": "/moto-racer-fp/", "liveUrl": null }
   ]
 }

@@ -101,6 +101,18 @@
     {
       "slug": "casting-lots", "live": true, "name": "Casting Lots", "repo": "casting-lots", "ref": "main", "dir": "", "include": ["index.html", "css", "js", "data", "img"],
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
+    },
+    {
+      "slug": "larder-ladder", "live": true, "name": "Larder Ladder", "repo": "larder-ladder", "ref": "main", "dir": "", "include": ["index.html", "debug.html", "css", "js", "img"],
+      "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
+    },
+    {
+      "slug": "moto-racer-eb", "live": true, "name": "Moto Racer", "repo": "moto-racer-eb", "ref": "main", "dir": "", "include": ["index.html", "manifest.webmanifest", "css", "src", "assets"],
+      "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
+    },
+    {
+      "slug": "moto-racer-fp", "live": true, "name": "Moto Racer: Helmet Cam", "repo": "moto-racer-fp", "ref": "main", "dir": "", "include": ["index.html", "manifest.webmanifest", "css", "src", "assets"],
+      "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     }
   ]
 }
