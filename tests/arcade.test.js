@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.2\.0">/);
+  assert.match(html, /<meta name="version" content="2\.2\.1">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -398,6 +398,19 @@ test("Moto Racer EB: launcher icon (Ramp Launch), rounded, with its own gradient
   assert.doesNotMatch(sym, /metadata|c2pa/);
   assert.equal((html.match(/id="mreb-sky"/g) || []).length, 1);
   assert.equal((html.match(/id="sky"/g) || []).length, 0);
+});
+
+test("Moto Racer FP: launcher icon option A (Follow the leader), rounded, with its own ids (v2.2.1)", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const sym = (html.match(/<symbol id="i-moto-racer-fp"[^>]*>.*?<\/symbol>/s) || [""])[0];
+  assert.match(sym, /viewBox="0 0 64 64"/);
+  assert.match(sym, /<clipPath id="mrfp-r"><rect width="64" height="64" rx="14"\/><\/clipPath>/);
+  assert.match(sym, /fill="url\(#mrfp-sky\)"/);
+  assert.match(sym, /#2F7DEB/); // the blue rider ahead
+  assert.match(sym, /#2DB36B/); // the green rider further on
+  assert.match(sym, /#FF5A1F/); // your own orange gloves
+  assert.equal((html.match(/id="mrfp-sky"/g) || []).length, 1);
+  assert.equal((html.match(/id="mrfp-r"/g) || []).length, 1);
 });
 
 test("launcher icons: Reversal Gold chip, Scroll Road two sheep, Mini Mischief glasses on teal", () => {
