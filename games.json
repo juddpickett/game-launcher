@@ -18,6 +18,8 @@
     { "id": "sprocket3d", "name": "Sprocket 3D", "path": "/sprocket3d/", "liveUrl": null },
     { "id": "bible-9s", "name": "Bible 9s", "path": "/bible-9s/", "liveUrl": null },
     { "id": "casting-lots", "name": "Casting Lots", "path": "/casting-lots/", "liveUrl": null },
-    { "id": "larder-ladder", "name": "Larder Ladder", "path": "/larder-ladder/", "liveUrl": null }
+    { "id": "larder-ladder", "name": "Larder Ladder", "path": "/larder-ladder/", "liveUrl": null },
+    { "id": "moto-racer-eb", "name": "Moto Racer", "path": "/moto-racer-eb/", "liveUrl": null },
+    { "id": "moto-racer-fp", "name": "Moto Racer: Helmet Cam", "path": "/moto-racer-fp/", "liveUrl": null }
   ]
 }
