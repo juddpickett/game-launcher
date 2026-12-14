@@ -294,11 +294,11 @@ test("Test tab (v2.1.6): opens each game's folder on the newest test build, no h
   }
 });
 
-test("Parables: one entry in the launcher and the build, with all seven levels", () => {
+test("Parables: one entry in the launcher and the build, with all eight levels", () => {
   const p = arcadeJson.games.filter((g) => g.repo === "sower-parables");
   assert.equal(p.length, 1);
   assert.equal(p[0].slug, "parables");
-  for (const f of ["index.html", "lost-sheep", "lost-coin", "prodigal-son", "good-samaritan", "wise-foolish-builders", "talents"]) assert.ok(p[0].include.includes(f), f);
+  for (const f of ["index.html", "lost-sheep", "lost-coin", "prodigal-son", "good-samaritan", "wise-foolish-builders", "talents", "ten-bridesmaids"]) assert.ok(p[0].include.includes(f), f);
   const list = JSON.parse(fs.readFileSync(new URL("../games.json", import.meta.url), "utf8")).games;
   assert.deepEqual(list.filter((g) => g.site === "sower-pickett").map((g) => g.path), ["/parables/"]);
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
