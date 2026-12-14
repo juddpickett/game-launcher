@@ -47,8 +47,8 @@ const roomCookie = async (slug, room) => ROOM_COOKIE + "=" + (await makeRoomCook
 const run = (path, opts, over, ctx) => handleLauncher(req(path, opts), ctx || prod, deps(over));
 
 // ---------- the list ----------
-test("arcade.json: 17 games, unique folders, room codes that compile, none clash with launcher paths", () => {
-  assert.equal(arcadeJson.games.length, 17);
+test("arcade.json: 18 games, unique folders, room codes that compile, none clash with launcher paths", () => {
+  assert.equal(arcadeJson.games.length, 18);
   const slugs = arcadeJson.games.map((g) => g.slug);
   assert.equal(new Set(slugs).size, slugs.length);
   assert.deepEqual(Object.keys(arcade).sort(), slugs.slice().sort());
@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.1\.7">/);
+  assert.match(html, /<meta name="version" content="2\.2\.0">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -232,9 +232,9 @@ test("edge function: imports the game list and hands the static file to the gate
 // ---------- the live switch ----------
 // The same list with Parables marked not live, to test the switch now that every game is live.
 const held = { arcade: arcadeGames({ games: arcadeJson.games.map((g) => (g.slug === "parables" ? Object.assign({}, g, { live: false }) : g)) }) };
-test("live switch: all 17 games live (Let There Be Rows since 2.0.3, Verse Race and Reversal Daily since 2.0.4, Bible 9s and Sprocket 3D since 2.0.7, Casting Lots since 2.0.8)", () => {
+test("live switch: all 18 games live (Let There Be Rows since 2.0.3, Verse Race and Reversal Daily since 2.0.4, Bible 9s and Sprocket 3D since 2.0.7, Casting Lots since 2.0.8, Larder Ladder since 2.2.0)", () => {
   const live = arcadeJson.games.filter((g) => g.live === true).map((g) => g.slug).sort();
-  assert.deepEqual(live, ["2-by-2", "bible-9s", "casting-lots", "daily-duel", "falling-tablets", "liquid-sort", "liquid-sort-bible", "mini-mischief", "parables", "reversal", "reversal-daily", "reversal-gold", "scroll-road", "sprocket", "sprocket3d", "verse-race", "word-duel"]);
+  assert.deepEqual(live, ["2-by-2", "bible-9s", "casting-lots", "daily-duel", "falling-tablets", "larder-ladder", "liquid-sort", "liquid-sort-bible", "mini-mischief", "parables", "reversal", "reversal-daily", "reversal-gold", "scroll-road", "sprocket", "sprocket3d", "verse-race", "word-duel"]);
   for (const g of arcadeJson.games) assert.equal(typeof g.live, "boolean", g.slug + " needs live: true or false");
   assert.equal(arcadeGames({ games: [{ slug: "x" }] }).x.live, false); // missing = not live
 });
@@ -364,6 +364,40 @@ test("Casting Lots: live on the launcher in /casting-lots/, built from main with
   const sym = (html.match(/<symbol id="i-casting-lots"[^>]*>.*?<\/symbol>/s) || [""])[0];
   assert.match(sym, /rx="14"/);
   assert.match(sym, /#A0522D/); // the clay pot
+});
+
+test("Larder Ladder: live on the launcher in /larder-ladder/, built from main, with the drop icon (v2.2.0)", () => {
+  const entry = games.games.find((g) => g.id === "larder-ladder");
+  assert.ok(entry);
+  assert.equal(entry.name, "Larder Ladder");
+  assert.equal(entry.path, "/larder-ladder/");
+  assert.equal(entry.liveUrl, null);
+  assert.equal(entry.testUrl, undefined);
+  const row = arcadeJson.games.find((g) => g.slug === "larder-ladder");
+  assert.ok(row);
+  assert.equal(row.live, true);
+  assert.equal(row.repo, "larder-ladder");
+  assert.equal(row.ref, "main");
+  assert.equal(row.dir, "");
+  assert.deepEqual(row.include, ["index.html", "debug.html", "css", "js", "img"]);
+  assert.equal(row.rooms, false);
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const sym = (html.match(/<symbol id="i-larder-ladder"[^>]*>.*?<\/symbol>/s) || [""])[0];
+  assert.match(sym, /viewBox="0 0 64 64"/);
+  assert.match(sym, /fill="#1b1730"/); // option B, the drop: dark kitchen
+  assert.match(sym, /fill="#d8323f"/); // the pizza layer dropping
+});
+
+test("Moto Racer EB: launcher icon (Ramp Launch), rounded, with its own gradient id (v2.2.0)", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const sym = (html.match(/<symbol id="i-moto-racer-eb"[^>]*>.*?<\/symbol>/s) || [""])[0];
+  assert.match(sym, /viewBox="0 0 64 64"/);
+  assert.match(sym, /<clipPath id="mreb-r"><rect width="64" height="64" rx="14"\/><\/clipPath>/);
+  assert.match(sym, /fill="url\(#mreb-sky\)"/);
+  assert.match(sym, /#FF5A1F/); // the orange rider
+  assert.doesNotMatch(sym, /metadata|c2pa/);
+  assert.equal((html.match(/id="mreb-sky"/g) || []).length, 1);
+  assert.equal((html.match(/id="sky"/g) || []).length, 0);
 });
 
 test("launcher icons: Reversal Gold chip, Scroll Road two sheep, Mini Mischief glasses on teal", () => {
