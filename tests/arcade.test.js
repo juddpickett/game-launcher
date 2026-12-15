@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.2\.3">/);
+  assert.match(html, /<meta name="version" content="2\.2\.7">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -410,6 +410,19 @@ for (const [id, name, sky] of [["moto-racer-eb", "Moto Racer", "mreb-sky"], ["mo
     assert.ok(sym.includes(`url(#${sky})`));
   });
 }
+
+test("Shovel Guy: launcher icon from shovel-guy PR 1 (public/icons/icon.svg), rounded, with its own ids (v2.2.4)", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const sym = (html.match(/<symbol id="i-shovel-guy"[^>]*>.*?<\/symbol>/s) || [""])[0];
+  assert.match(sym, /viewBox="0 0 64 64"/);
+  assert.match(sym, /<clipPath id="sg-r"><rect width="64" height="64" rx="14"\/><\/clipPath>/);
+  assert.match(sym, /fill="url\(#sg-sky\)"/);
+  assert.match(sym, /fill="url\(#sg-lamp\)"/);
+  assert.match(sym, /#ff8a1f/); // the orange hard hat
+  assert.match(sym, /#9b4fd6/); // the purple Grump
+  assert.doesNotMatch(sym, /metadata|c2pa|<title>/);
+  for (const id of ["sg-r", "sg-sky", "sg-lamp"]) assert.equal((html.match(new RegExp('id="' + id + '"', "g")) || []).length, 1, id);
+});
 
 test("Moto Racer EB: launcher icon (Ramp Launch), rounded, with its own gradient id (v2.2.0)", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
