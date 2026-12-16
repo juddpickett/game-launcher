@@ -22,6 +22,7 @@
     { "id": "moto-racer-eb", "name": "Moto Racer", "path": "/moto-racer-eb/", "liveUrl": null },
     { "id": "moto-racer-fp", "name": "Moto Racer: Helmet Cam", "path": "/moto-racer-fp/", "liveUrl": null },
     { "id": "shovel-guy", "name": "Shovel Guy", "path": "/shovel-guy/", "liveUrl": null },
-    { "id": "gearfall", "name": "Gearfall", "path": "/gearfall/", "liveUrl": null }
+    { "id": "gearfall", "name": "Gearfall", "path": "/gearfall/", "liveUrl": null },
+    { "id": "bible-snaps", "name": "Bible Snaps", "path": "/bible-snaps/", "liveUrl": null }
   ]
 }

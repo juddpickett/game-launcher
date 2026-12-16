@@ -121,6 +121,10 @@
     {
       "slug": "gearfall", "live": false, "name": "Gearfall", "repo": "gearfall", "ref": "main", "dir": "", "include": ["index.html", "debug.html", "style.css", "icon.svg", "src"],
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
+    },
+    {
+      "slug": "bible-snaps", "live": false, "name": "Bible Snaps", "repo": "bible-snaps", "ref": "main", "dir": "site",
+      "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     }
   ]
 }
