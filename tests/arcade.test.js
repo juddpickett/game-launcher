@@ -47,8 +47,8 @@ const roomCookie = async (slug, room) => ROOM_COOKIE + "=" + (await makeRoomCook
 const run = (path, opts, over, ctx) => handleLauncher(req(path, opts), ctx || prod, deps(over));
 
 // ---------- the list ----------
-test("arcade.json: 20 games, unique folders, room codes that compile, none clash with launcher paths", () => {
-  assert.equal(arcadeJson.games.length, 20);
+test("arcade.json: 21 games, unique folders, room codes that compile, none clash with launcher paths", () => {
+  assert.equal(arcadeJson.games.length, 21);
   const slugs = arcadeJson.games.map((g) => g.slug);
   assert.equal(new Set(slugs).size, slugs.length);
   assert.deepEqual(Object.keys(arcade).sort(), slugs.slice().sort());
@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.2\.7">/);
+  assert.match(html, /<meta name="version" content="2\.2\.8">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -232,9 +232,9 @@ test("edge function: imports the game list and hands the static file to the gate
 // ---------- the live switch ----------
 // The same list with Parables marked not live, to test the switch now that every game is live.
 const held = { arcade: arcadeGames({ games: arcadeJson.games.map((g) => (g.slug === "parables" ? Object.assign({}, g, { live: false }) : g)) }) };
-test("live switch: all 20 games live (Let There Be Rows since 2.0.3, Verse Race and Reversal Daily since 2.0.4, Bible 9s and Sprocket 3D since 2.0.7, Casting Lots since 2.0.8, Larder Ladder since 2.2.0, both Moto Racers since 2.2.2)", () => {
+test("live switch: all 21 games live (Let There Be Rows since 2.0.3, Verse Race and Reversal Daily since 2.0.4, Bible 9s and Sprocket 3D since 2.0.7, Casting Lots since 2.0.8, Larder Ladder since 2.2.0, both Moto Racers since 2.2.2, Shovel Guy since 2.2.8)", () => {
   const live = arcadeJson.games.filter((g) => g.live === true).map((g) => g.slug).sort();
-  assert.deepEqual(live, ["2-by-2", "bible-9s", "casting-lots", "daily-duel", "falling-tablets", "larder-ladder", "liquid-sort", "liquid-sort-bible", "mini-mischief", "moto-racer-eb", "moto-racer-fp", "parables", "reversal", "reversal-daily", "reversal-gold", "scroll-road", "sprocket", "sprocket3d", "verse-race", "word-duel"]);
+  assert.deepEqual(live, ["2-by-2", "bible-9s", "casting-lots", "daily-duel", "falling-tablets", "larder-ladder", "liquid-sort", "liquid-sort-bible", "mini-mischief", "moto-racer-eb", "moto-racer-fp", "parables", "reversal", "reversal-daily", "reversal-gold", "scroll-road", "shovel-guy", "sprocket", "sprocket3d", "verse-race", "word-duel"]);
   for (const g of arcadeJson.games) assert.equal(typeof g.live, "boolean", g.slug + " needs live: true or false");
   assert.equal(arcadeGames({ games: [{ slug: "x" }] }).x.live, false); // missing = not live
 });
@@ -410,6 +410,26 @@ for (const [id, name, sky] of [["moto-racer-eb", "Moto Racer", "mreb-sky"], ["mo
     assert.ok(sym.includes(`url(#${sky})`));
   });
 }
+
+test("Shovel Guy: live on the launcher in /shovel-guy/, built from main's committed site/ folder, and its icon has a tile (v2.2.8)", () => {
+  const entry = games.games.find((g) => g.id === "shovel-guy");
+  assert.ok(entry);
+  assert.equal(entry.name, "Shovel Guy");
+  assert.equal(entry.path, "/shovel-guy/");
+  assert.equal(entry.liveUrl, null);
+  assert.equal(entry.testUrl, undefined);
+  const row = arcadeJson.games.find((g) => g.slug === "shovel-guy");
+  assert.ok(row);
+  assert.equal(row.live, true);
+  assert.equal(row.name, "Shovel Guy");
+  assert.equal(row.repo, "shovel-guy");
+  assert.equal(row.ref, "main");
+  assert.equal(row.dir, "site"); // the Vite build, committed in the repo (the source is TypeScript)
+  assert.equal(row.include, undefined); // the whole built folder
+  assert.equal(row.rooms, false);
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /<symbol id="i-shovel-guy"/);
+});
 
 test("Shovel Guy: launcher icon from shovel-guy PR 1 (public/icons/icon.svg), rounded, with its own ids (v2.2.4)", () => {
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
