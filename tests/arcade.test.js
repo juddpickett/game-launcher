@@ -47,8 +47,8 @@ const roomCookie = async (slug, room) => ROOM_COOKIE + "=" + (await makeRoomCook
 const run = (path, opts, over, ctx) => handleLauncher(req(path, opts), ctx || prod, deps(over));
 
 // ---------- the list ----------
-test("arcade.json: 22 games, unique folders, room codes that compile, none clash with launcher paths", () => {
-  assert.equal(arcadeJson.games.length, 22);
+test("arcade.json: 23 games, unique folders, room codes that compile, none clash with launcher paths", () => {
+  assert.equal(arcadeJson.games.length, 23);
   const slugs = arcadeJson.games.map((g) => g.slug);
   assert.equal(new Set(slugs).size, slugs.length);
   assert.deepEqual(Object.keys(arcade).sort(), slugs.slice().sort());
@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.2\.9">/);
+  assert.match(html, /<meta name="version" content="2\.2\.10">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -232,7 +232,7 @@ test("edge function: imports the game list and hands the static file to the gate
 // ---------- the live switch ----------
 // The same list with Parables marked not live, to test the switch now that every game is live.
 const held = { arcade: arcadeGames({ games: arcadeJson.games.map((g) => (g.slug === "parables" ? Object.assign({}, g, { live: false }) : g)) }) };
-test("live switch: 21 of 22 games live, Gearfall test only (Let There Be Rows since 2.0.3, Verse Race and Reversal Daily since 2.0.4, Bible 9s and Sprocket 3D since 2.0.7, Casting Lots since 2.0.8, Larder Ladder since 2.2.0, both Moto Racers since 2.2.2, Shovel Guy since 2.2.8; Gearfall added not live in 2.2.9)", () => {
+test("live switch: 21 of 23 games live, Gearfall and Bible Snaps test only (Let There Be Rows since 2.0.3, Verse Race and Reversal Daily since 2.0.4, Bible 9s and Sprocket 3D since 2.0.7, Casting Lots since 2.0.8, Larder Ladder since 2.2.0, both Moto Racers since 2.2.2, Shovel Guy since 2.2.8; Gearfall added not live in 2.2.9, Bible Snaps added not live in 2.2.10)", () => {
   const live = arcadeJson.games.filter((g) => g.live === true).map((g) => g.slug).sort();
   assert.deepEqual(live, ["2-by-2", "bible-9s", "casting-lots", "daily-duel", "falling-tablets", "larder-ladder", "liquid-sort", "liquid-sort-bible", "mini-mischief", "moto-racer-eb", "moto-racer-fp", "parables", "reversal", "reversal-daily", "reversal-gold", "scroll-road", "shovel-guy", "sprocket", "sprocket3d", "verse-race", "word-duel"]);
   for (const g of arcadeJson.games) assert.equal(typeof g.live, "boolean", g.slug + " needs live: true or false");
@@ -459,6 +459,35 @@ test("Gearfall: launcher icon (Duo charge), rounded, with its own ids (v2.2.9)",
   assert.match(sym, /#FF7A1F/); // Ozzie's orange coveralls
   assert.doesNotMatch(sym, /url\(#(sunset|boom)\)/);
   for (const id of ["gf-r", "gf-sunset", "gf-boom"]) assert.equal((html.match(new RegExp('id="' + id + '"', "g")) || []).length, 1, id);
+});
+
+test("Bible Snaps: test only (not live) in /bible-snaps/, built from the site folder on main (v2.2.10)", () => {
+  const entry = games.games.find((g) => g.id === "bible-snaps");
+  assert.ok(entry);
+  assert.equal(entry.name, "Bible Snaps");
+  assert.equal(entry.path, "/bible-snaps/");
+  assert.equal(entry.liveUrl, null);
+  const row = arcadeJson.games.find((g) => g.slug === "bible-snaps");
+  assert.ok(row);
+  assert.equal(row.live, false); // test only
+  assert.equal(row.name, "Bible Snaps");
+  assert.equal(row.repo, "bible-snaps");
+  assert.equal(row.ref, "main");
+  assert.equal(row.dir, "site"); // the game's own built folder
+  assert.equal(row.include, undefined); // the whole folder
+  assert.equal(row.rooms, false);
+  assert.equal(arcade["bible-snaps"].live, false);
+});
+
+test("Bible Snaps: launcher icon (Look closer), rounded, with its own ids (v2.2.10)", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const sym = (html.match(/<symbol id="i-bible-snaps"[^>]*>.*?<\/symbol>/s) || [""])[0];
+  assert.match(sym, /viewBox="0 0 64 64"/);
+  assert.match(sym, /<clipPath id="bsn-r"><rect width="64" height="64" rx="14"\/><\/clipPath>/);
+  assert.match(sym, /#5A2F4A/); // plum ground
+  assert.match(sym, /#F0C24B/); // gold lens rim
+  assert.doesNotMatch(sym, /metadata|c2pa|<title>|<defs>/);
+  for (const id of ["bsn-r", "bsn-c1", "bsn-c2"]) assert.equal((html.match(new RegExp('id="' + id + '"', "g")) || []).length, 1, id);
 });
 
 test("Shovel Guy: launcher icon from shovel-guy PR 1 (public/icons/icon.svg), rounded, with its own ids (v2.2.4)", () => {

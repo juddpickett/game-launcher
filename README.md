@@ -16,10 +16,10 @@ Game repos: merge to main as usual. **Don't deploy the games' own Netlify sites 
 as they are. The build takes each game's `main` (the `ref` in arcade.json), so a game's open PR isn't included until
 it's merged.
 
-**Which games are live** is set in arcade.json: `"live": true` or `false`. Today 21 of 22 are live (Sprocket, Sprocket 3D, 2-by-2, Word
+**Which games are live** is set in arcade.json: `"live": true` or `false`. Today 21 of 23 are live (Sprocket, Sprocket 3D, 2-by-2, Word
 Duel, Daily Duel, Scroll Road, Mini Mischief, Reversal, Reversal Gold, Reversal Daily, Liquid Sort, Liquid Sort Bible, Parables, Let
-There Be Rows in `/falling-tablets/`, Verse Race, Bible 9s, Casting Lots in `/casting-lots/`, Larder Ladder in `/larder-ladder/`, Moto Racer in `/moto-racer-eb/`, Moto Racer: Helmet Cam in `/moto-racer-fp/`, Shovel Guy in `/shovel-guy/`). One is `false`: Gearfall in `/gearfall/`
-(test only until its v1.0.0). Parables is one game with eight levels (Sower, Lost Sheep, Lost Coin, Prodigal Son, Good Samaritan, Wise and Foolish Builders, Talents, Ten Bridesmaids) in `/parables/`; a
+There Be Rows in `/falling-tablets/`, Verse Race, Bible 9s, Casting Lots in `/casting-lots/`, Larder Ladder in `/larder-ladder/`, Moto Racer in `/moto-racer-eb/`, Moto Racer: Helmet Cam in `/moto-racer-fp/`, Shovel Guy in `/shovel-guy/`). Two are `false`: Gearfall in `/gearfall/`
+(test only until its v1.0.0) and Bible Snaps in `/bible-snaps/` (test only, added in 2.2.10). Parables is one game with eight levels (Sower, Lost Sheep, Lost Coin, Prodigal Son, Good Samaritan, Wise and Foolish Builders, Talents, Ten Bridesmaids) in `/parables/`; a
 new parables level needs its folder added to Parables' `include` in arcade.json, or the build stops on the link to it.
 A `false` game is still built and opens on drafts (so you can test it there), but the
 **live site refuses it**, signed in or not, even though its files are deployed. On the launcher it shows "not live
