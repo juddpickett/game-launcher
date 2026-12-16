@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.2\.5">/);
+  assert.match(html, /<meta name="version" content="2\.2\.8">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -232,7 +232,7 @@ test("edge function: imports the game list and hands the static file to the gate
 // ---------- the live switch ----------
 // The same list with Parables marked not live, to test the switch now that every game is live.
 const held = { arcade: arcadeGames({ games: arcadeJson.games.map((g) => (g.slug === "parables" ? Object.assign({}, g, { live: false }) : g)) }) };
-test("live switch: all 21 games live (Let There Be Rows since 2.0.3, Verse Race and Reversal Daily since 2.0.4, Bible 9s and Sprocket 3D since 2.0.7, Casting Lots since 2.0.8, Larder Ladder since 2.2.0, both Moto Racers since 2.2.2, Shovel Guy since 2.2.5)", () => {
+test("live switch: all 21 games live (Let There Be Rows since 2.0.3, Verse Race and Reversal Daily since 2.0.4, Bible 9s and Sprocket 3D since 2.0.7, Casting Lots since 2.0.8, Larder Ladder since 2.2.0, both Moto Racers since 2.2.2, Shovel Guy since 2.2.8)", () => {
   const live = arcadeJson.games.filter((g) => g.live === true).map((g) => g.slug).sort();
   assert.deepEqual(live, ["2-by-2", "bible-9s", "casting-lots", "daily-duel", "falling-tablets", "larder-ladder", "liquid-sort", "liquid-sort-bible", "mini-mischief", "moto-racer-eb", "moto-racer-fp", "parables", "reversal", "reversal-daily", "reversal-gold", "scroll-road", "shovel-guy", "sprocket", "sprocket3d", "verse-race", "word-duel"]);
   for (const g of arcadeJson.games) assert.equal(typeof g.live, "boolean", g.slug + " needs live: true or false");
@@ -294,11 +294,11 @@ test("Test tab (v2.1.6): opens each game's folder on the newest test build, no h
   }
 });
 
-test("Parables: one entry in the launcher and the build, with all six levels", () => {
+test("Parables: one entry in the launcher and the build, with all eight levels", () => {
   const p = arcadeJson.games.filter((g) => g.repo === "sower-parables");
   assert.equal(p.length, 1);
   assert.equal(p[0].slug, "parables");
-  for (const f of ["index.html", "lost-sheep", "lost-coin", "prodigal-son", "good-samaritan", "wise-foolish-builders"]) assert.ok(p[0].include.includes(f), f);
+  for (const f of ["index.html", "lost-sheep", "lost-coin", "prodigal-son", "good-samaritan", "wise-foolish-builders", "talents", "ten-bridesmaids"]) assert.ok(p[0].include.includes(f), f);
   const list = JSON.parse(fs.readFileSync(new URL("../games.json", import.meta.url), "utf8")).games;
   assert.deepEqual(list.filter((g) => g.site === "sower-pickett").map((g) => g.path), ["/parables/"]);
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
@@ -411,7 +411,7 @@ for (const [id, name, sky] of [["moto-racer-eb", "Moto Racer", "mreb-sky"], ["mo
   });
 }
 
-test("Shovel Guy: live on the launcher in /shovel-guy/, built from main's committed site/ folder, and its icon has a tile (v2.2.5)", () => {
+test("Shovel Guy: live on the launcher in /shovel-guy/, built from main's committed site/ folder, and its icon has a tile (v2.2.8)", () => {
   const entry = games.games.find((g) => g.id === "shovel-guy");
   assert.ok(entry);
   assert.equal(entry.name, "Shovel Guy");
