@@ -12,6 +12,13 @@ test("version line: meta tag and package.json agree", () => {
   assert.equal(m[1], pkg.version);
 });
 
+test("test tab does not invent a label when version and commit are both missing", () => {
+  assert.equal(html.includes("newest build"), false);
+  assert.match(html, /no test yet/);
+  assert.match(html, /testInfo && testInfo\.version/);
+  assert.match(html, /testInfo && testInfo\.sha/);
+});
+
 test("version line: sits after Sign out and is filled from the meta tag", () => {
   const signout = html.indexOf('<p class="signout">');
   const ver = html.indexOf('<p class="ver" id="ver"></p>');
