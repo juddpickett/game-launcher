@@ -119,7 +119,7 @@
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     },
     {
-      "slug": "gearfall", "live": false, "name": "Gearfall", "repo": "gearfall", "ref": "main", "dir": "", "include": ["index.html", "debug.html", "style.css", "icon.svg", "src"],
+      "slug": "gearfall", "live": false, "name": "Gearfall", "repo": "gearfall", "ref": "main", "dir": "", "include": ["index.html", "debug.html", "style.css", "icon.svg", "icon.png", "apple-touch-icon.png", "src", "art"],
       "rooms": false, "roomRe": "^[A-Z0-9]{5}$"
     },
     {
