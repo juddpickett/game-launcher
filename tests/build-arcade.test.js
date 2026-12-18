@@ -153,3 +153,82 @@ test("--src: stops on a clone with uncommitted changes or on the wrong branch, u
   assert.deepEqual(allowed.report.find((r) => r.slug === "alpha").notes, ["has uncommitted changes"]);
   assert.equal(parseArgs(["--allow-dirty"]).allowDirty, true);
 });
+
+// v2.2.11: Gearfall v0.3.1's pages link icon.png and apple-touch-icon.png, and src/art.js
+// loads pictures from art/. The include list has to name those, or the link check stops the build
+// and the art folder never ships.
+test("include copies linked icons and a nested art folder (Gearfall)", () => {
+  const pages = {
+    "index.html": '<!doctype html><link rel="icon" href="icon.png" type="image/png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="stylesheet" href="style.css"><script type="module" src="src/main.js"></script>',
+    "debug.html": '<!doctype html><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="stylesheet" href="style.css">',
+    "style.css": "body{background:#1d2228}",
+    "icon.svg": "<svg></svg>",
+    "icon.png": "png-icon",
+    "apple-touch-icon.png": "png-touch",
+    "src/main.js": "import './art.js';",
+    "src/art.js": "export const ART = { stand: 'art/heroes/juno-stand.webp' };",
+    "art/heroes/juno-stand.webp": "webp-hero",
+    "art/world1/w1-sky.webp": "webp-sky",
+    "art/ending/game-over.webp": "webp-end",
+    "tools/make-art.py": "not published",
+    "README.md": "not published"
+  };
+  const old = fixture({
+    beta: pages,
+    manifest: (m) => { m.games[1].include = ["index.html", "debug.html", "style.css", "icon.svg", "src"]; }
+  });
+  const broken = build({ src: old.src, out: old.out, manifest: old.mf, cache: path.join(old.tmp, "cache") });
+  const problems = broken.problems.join("\n");
+  assert.match(problems, /beta: .*links to a missing file: icon\.png/);
+  assert.match(problems, /beta: .*links to a missing file: apple-touch-icon\.png/);
+  assert.ok(!fs.existsSync(path.join(old.out, "site", "beta", "art")), "the old include list leaves art out");
+
+  const fixed = fixture({
+    beta: pages,
+    manifest: (m) => { m.games[1].include = ["index.html", "debug.html", "style.css", "icon.svg", "icon.png", "apple-touch-icon.png", "src", "art"]; }
+  });
+  const res = build({ src: fixed.src, out: fixed.out, manifest: fixed.mf, cache: path.join(fixed.tmp, "cache") });
+  assert.deepEqual(res.problems, []);
+  const site = path.join(fixed.out, "site", "beta");
+  assert.equal(fs.readFileSync(path.join(site, "icon.png"), "utf8"), "png-icon");
+  assert.equal(fs.readFileSync(path.join(site, "apple-touch-icon.png"), "utf8"), "png-touch");
+  assert.equal(fs.readFileSync(path.join(site, "art/heroes/juno-stand.webp"), "utf8"), "webp-hero");
+  assert.equal(fs.readFileSync(path.join(site, "art/world1/w1-sky.webp"), "utf8"), "webp-sky");
+  assert.equal(fs.readFileSync(path.join(site, "art/ending/game-over.webp"), "utf8"), "webp-end");
+  assert.ok(fs.existsSync(path.join(site, "src/art.js")));
+  assert.ok(!fs.existsSync(path.join(site, "tools")));
+  assert.ok(!fs.existsSync(path.join(site, "README.md")));
+});
+
+// v2.2.11: Shovel Guy's latest-build handoff is a temp folder whose top level is only site/,
+// with package.json (0.1.1) inside it. versionOf used to read only the source root.
+// A repo-root package.json still wins, so other games keep the version they already report.
+// sha stays empty when that handoff is not a git checkout; a real checkout still records one.
+test("version comes from package.json inside the published folder when the source root has none (Shovel Guy)", () => {
+  const f = fixture({ alpha: { "site/package.json": '{"version":"9.9.9"}' } });
+  write(path.join(f.src, "shovel"), {
+    "site/package.json": '{"version":"0.1.1"}',
+    "site/index.html": "<!doctype html><title>Shovel Guy</title>",
+    "site/assets/app.js": "/* built */"
+  });
+  const manifest = JSON.parse(fs.readFileSync(f.mf, "utf8"));
+  manifest.games.push({ slug: "shovel-guy", name: "Shovel Guy", live: true, repo: "shovel", ref: "main", dir: "site", rooms: false, roomRe: "^$" });
+  fs.writeFileSync(f.mf, JSON.stringify(manifest));
+  const sh = (args, cwd) => execFileSync("git", args, { cwd, stdio: "ignore" });
+  const alpha = path.join(f.src, "alpha");
+  sh(["init", "-q", "-b", "main"], alpha);
+  sh(["-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"], alpha);
+  sh(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "start"], alpha);
+  const res = build({ src: f.src, out: f.out, manifest: f.mf, cache: path.join(f.tmp, "cache") });
+  assert.deepEqual(res.problems, []);
+  const by = Object.fromEntries(res.report.map((r) => [r.slug, r]));
+  assert.equal(by.alpha.version, "1.2.3");
+  assert.equal(by.beta.version, "");
+  assert.equal(by["shovel-guy"].version, "0.1.1");
+  assert.ok(by.alpha.sha);
+  assert.equal(by["shovel-guy"].sha, "");
+  const info = JSON.parse(fs.readFileSync(path.join(f.out, "site", "arcade-build.json"), "utf8"));
+  const row = info.games.find((g) => g.slug === "shovel-guy");
+  assert.equal(row.version, "0.1.1");
+  assert.equal(row.sha, "");
+});

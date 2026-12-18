@@ -67,7 +67,7 @@ test("games.json: every game on the single site has its folder, and the launcher
     assert.ok(entry, "games.json has no entry with path /" + g.slug + "/");
   }
   const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  assert.match(html, /<meta name="version" content="2\.2\.10">/);
+  assert.match(html, /<meta name="version" content="2\.2\.11">/);
   assert.match(html, /safePath\(g\.path\)/);
 });
 
@@ -444,7 +444,8 @@ test("Gearfall: test only (not live) in /gearfall/, built from main's files as t
   assert.equal(row.repo, "gearfall");
   assert.equal(row.ref, "main");
   assert.equal(row.dir, "");
-  assert.deepEqual(row.include, ["index.html", "debug.html", "style.css", "icon.svg", "src"]);
+  // v2.2.11: Gearfall v0.3.1 links icon.png and apple-touch-icon.png, and src/art.js loads art/.
+  assert.deepEqual(row.include, ["index.html", "debug.html", "style.css", "icon.svg", "icon.png", "apple-touch-icon.png", "src", "art"]);
   assert.equal(row.rooms, false);
   assert.equal(arcade.gearfall.live, false);
 });

@@ -206,8 +206,15 @@ export const config = { path: ${JSON.stringify(paths)} };
   return path.join(gameFn, "functions", "api.mjs");
 }
 
-function versionOf(srcDir, gameOut) {
-  try { const v = JSON.parse(fs.readFileSync(path.join(srcDir, "package.json"), "utf8")).version; if (v) return v; } catch (e) { /* none */ }
+// Version label for a game's card. A repo root package.json wins, so games that already
+// report a version keep it. A latest-build copy of a Vite game (Shovel Guy) is only a site/
+// folder, with package.json inside that folder and no version meta tag on the built page.
+function versionOf(srcDir, fromDir, gameOut) {
+  const files = [path.join(srcDir, "package.json")];
+  if (path.resolve(fromDir) !== path.resolve(srcDir)) files.push(path.join(fromDir, "package.json"));
+  for (const file of files) {
+    try { const v = JSON.parse(fs.readFileSync(file, "utf8")).version; if (v) return v; } catch (e) { /* none */ }
+  }
   try { const m = /<meta name="version" content="([^"]+)"/.exec(fs.readFileSync(path.join(gameOut, "index.html"), "utf8")); if (m) return m[1]; } catch (e) { /* none */ }
   return "";
 }
@@ -271,7 +278,7 @@ export function build(opts) {
         else if (!fs.existsSync(target)) problems.push(`${g.slug}: ${rel} links to a missing file: ${link}`);
       }
     }
-    report.push({ slug: g.slug, live: g.live === true, repo: g.repo, sha: src.sha, version: versionOf(src.dir, gameOut), files: files.length, mb: +(bytes / 1048576).toFixed(1), api: !!g.api, notes: src.notes });
+    report.push({ slug: g.slug, live: g.live === true, repo: g.repo, sha: src.sha, version: versionOf(src.dir, from, gameOut), files: files.length, mb: +(bytes / 1048576).toFixed(1), api: !!g.api, notes: src.notes });
   }
   if (headers.length) fs.writeFileSync(path.join(site, "_headers"), "# Written by scripts/build-arcade.mjs from each game's _headers (paths moved into the game's folder)\n\n" + headers.join("\n\n") + "\n");
   const info = { built: new Date().toISOString(), games: report.map(({ slug, live, repo, sha, version }) => ({ slug, live, repo, sha, version })) };
