@@ -9,6 +9,11 @@ case "$repo" in *[!a-zA-Z0-9._-]*) echo "bad repo" >&2; exit 2;; esac
 # Defaults are the gitguy computer. GITGUY_* is only for a scratch test; the routines never set them.
 ROOT="${GITGUY_ROOT:-/workspace/gitguy}"
 UPLOADS="${GITGUY_UPLOADS:-/workspace/uploads}"
+# The helper sits next to this script in the repo (watch/work/) and, once installed, at $ROOT/work/.
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+FMT="$SCRIPT_DIR/work/fmt-tree-shas.py"
+if [ ! -f "$FMT" ]; then FMT="$ROOT/work/fmt-tree-shas.py"; fi
+[ -f "$FMT" ] || { echo "fmt-tree-shas.py not found next to fetch-pr.sh or in $ROOT/work" >&2; exit 2; }
 short=$(printf %s "$sha" | cut -c1-7)
 gitdir="${GITGUY_GIT_CACHE:-$UPLOADS/git-cache}/$repo.git"
 out="$UPLOADS/$repo-$short"
@@ -31,6 +36,6 @@ while read -r mode type blob path; do
   [ "$h" = "$blob" ] || { echo "MISMATCH $path" >&2; bad=$((bad+1)); }
 done < "$out/TREE-SHAS.txt"
 n=$(grep -c ' blob ' "$out/TREE-SHAS.txt" || true)
-python3 "$ROOT/work/fmt-tree-shas.py" "$out" "$repo" "$sha" "$tree" "$pr" "$branch" >/dev/null
+python3 "$FMT" "$out" "$repo" "$sha" "$tree" "$pr" "$branch" >/dev/null
 echo "repo=$repo pr=$pr sha=$sha tree=$tree snapshot=$out blobs=$n mismatches=$bad gitdir=$gitdir"
 [ "$bad" -eq 0 ]

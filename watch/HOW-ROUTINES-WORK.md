@@ -5,6 +5,7 @@ Judd approved this on Dec 17, 2026 ("Go"). The routines themselves are not chang
 The reviewed copy of these scripts is the `watch/` folder in the game-launcher repo. The copies that run are installed at `/workspace/gitguy/` and should match that folder (same files, no extra edits on the computer). This doc describes those installed paths. Credentials, `git-askpass.sh`, `state.json`, and deploy records stay on the computer; they are not in the repo.
 
 ## files
+- `/workspace/gitguy/work/fmt-tree-shas.py`: rewrites the raw tree listing from `fetch-pr.sh` into the header table the latest build checks. The repo copy is `watch/work/fmt-tree-shas.py`.
 - `/workspace/gitguy/handle-pr-event.py`: shared handler for all 5 PR watch routines.
 - `/workspace/gitguy/check-new-repos.py`: helper for the "New repo check" routine.
 - `/workspace/gitguy/pending-shipcheck.json`: open PRs whose ShipCheck is not "passed" (repo, PR, branch, base, sha, tree sha, snapshot, tests, draft/page url, built_at), plus latest_url and latest_deploy_id. ShipCheck can read it directly.

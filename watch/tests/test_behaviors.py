@@ -419,7 +419,67 @@ def test_open_vite_pr_that_cannot_build_blocks_deploy():
         shutil.rmtree(root, ignore_errors=True)
 
 
+def test_fetch_pr_finds_fmt_helper_and_it_rewrites_the_listing():
+    helper = os.path.join(WATCH, "work", "fmt-tree-shas.py")
+    assert os.path.isfile(helper)
+    stub_root = tempfile.mkdtemp(prefix="fmt-find-")
+    try:
+        bindir = os.path.join(stub_root, "bin")
+        os.makedirs(bindir)
+        write(os.path.join(bindir, "git"), "#!/bin/sh\nexit 1\n")
+        os.chmod(os.path.join(bindir, "git"), 0o755)
+        env = os.environ.copy()
+        env["PATH"] = bindir + os.pathsep + env.get("PATH", "")
+        env["GITHUB_READ_TOKEN"] = "not-a-real-token"
+        r = subprocess.run(
+            ["sh", "-x", os.path.join(WATCH, "fetch-pr.sh"), "fmtrepo", "1", "a" * 40, "main"],
+            env=env, capture_output=True, text=True)
+        trace = r.stdout + "\n" + r.stderr
+        assert helper in trace, trace
+        assert r.returncode != 0
+    finally:
+        shutil.rmtree(stub_root, ignore_errors=True)
+
+    td = tempfile.mkdtemp(prefix="fmt-tree-")
+    try:
+        work = os.path.join(td, "src")
+        os.makedirs(work)
+        subprocess.check_call(["git", "init", "-q", "-b", "main"], cwd=work)
+        write(os.path.join(work, "index.html"), "<!doctype html>hi\n")
+        subprocess.check_call(["git", "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"], cwd=work)
+        subprocess.check_call(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x"], cwd=work)
+        sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=work, text=True).strip()
+        tree = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=work, text=True).strip()
+        cache = os.path.join(td, "cache")
+        gitdir = os.path.join(cache, "fmt-sample.git")
+        subprocess.check_call(["git", "clone", "-q", "--bare", work, gitdir])
+        snap = os.path.join(td, "snap")
+        os.makedirs(snap)
+        archive = subprocess.check_output(["git", "--git-dir", gitdir, "archive", sha])
+        subprocess.run(["tar", "-x", "-C", snap], input=archive, check=True)
+        raw = subprocess.check_output(["git", "--git-dir", gitdir, "ls-tree", "-r", sha], text=True)
+        write(os.path.join(snap, "TREE-SHAS.txt"), raw)
+        env = os.environ.copy()
+        env["GITGUY_GIT_CACHE"] = cache
+        got = subprocess.run(
+            [sys.executable, helper, snap, "fmt-sample", sha, tree, "4", "feat/x"],
+            env=env, capture_output=True, text=True)
+        assert got.returncode == 0, got.stderr + got.stdout
+        text = open(os.path.join(snap, "TREE-SHAS.txt"), encoding="utf-8").read()
+        assert "intended commit: " + sha in text
+        assert "git tree object sha: " + tree in text
+        assert text.startswith("TREE SNAPSHOT, NOT A REAL GIT COMMIT\n")
+        hdr, rows = snapshot_lib.read_rows(snap)
+        assert snapshot_lib.header_head(hdr) == sha
+        assert snapshot_lib.header_tree(hdr) == tree
+        assert rows and all(row[3] == "MATCH" for row in rows)
+        assert any(row[0] == "index.html" for row in rows)
+    finally:
+        shutil.rmtree(td, ignore_errors=True)
+
+
 TESTS = [
+    test_fetch_pr_finds_fmt_helper_and_it_rewrites_the_listing,
     test_block_reasons_and_saved_tree,
     test_skipped_game_blocks_deploy,
     test_missing_version_and_commit_blocks_deploy,

@@ -1,6 +1,6 @@
 # Watch scripts
 
-These are Gitguy's pull-request watch and latest-test-build scripts. They used to live only on the gitguy computer at `/workspace/gitguy/`. This folder is the copy that gets reviewed. An installed copy should be these files, unchanged, in `/workspace/gitguy/` (same names beside each other, including `snapshot_lib.py`).
+These are Gitguy's pull-request watch and latest-test-build scripts. They used to live only on the gitguy computer at `/workspace/gitguy/`. This folder is the copy that gets reviewed. An installed copy should be these files, unchanged, in `/workspace/gitguy/` (same names beside each other, including `snapshot_lib.py`). `work/fmt-tree-shas.py` is the formatter `fetch-pr.sh` runs. In this repo that file is `watch/work/fmt-tree-shas.py`. Installed, it is `/workspace/gitguy/work/fmt-tree-shas.py`. `fetch-pr.sh` looks next to itself first, then in `$ROOT/work`.
 
 They run on that computer, not in GitHub Actions. GitHub Actions runs `npm test`, which includes `watch/tests/test_behaviors.py`. The shell scripts in `watch/tests/` (`setup.sh`, `dry.sh`, `fail.sh`, `inject.sh`, `killshot.sh`, `merge-info.sh`) are the scratch tests from that computer. They read `/workspace/gitguy/state.json` and are not part of `npm test`.
 
