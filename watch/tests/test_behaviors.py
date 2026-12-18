@@ -1,0 +1,449 @@
+#!/usr/bin/env python3
+"""Behavior tests for the watch scripts. No GitHub, no Netlify, no secrets.
+
+Run: python3 watch/tests/test_behaviors.py
+Also run by npm test.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import textwrap
+import traceback
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+WATCH = os.path.join(ROOT, "watch")
+sys.path.insert(0, WATCH)
+import snapshot_lib  # noqa: E402
+
+BUILD = os.path.join(WATCH, "build-latest.sh")
+HANDLER = os.path.join(WATCH, "handle-pr-event.py")
+FAKE_VITE = os.path.join(WATCH, "tests", "fixtures", "fake-vite")
+
+
+def hex40(prefix, fill="a"):
+    s = (prefix + (fill * 40))[:40]
+    if len(s) != 40 or any(c not in "0123456789abcdef" for c in s):
+        raise AssertionError("not 40 hex: " + s)
+    return s
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def git_commit(path, rel, content):
+    os.makedirs(path, exist_ok=True)
+    write(os.path.join(path, rel), content)
+    subprocess.check_call(["git", "init", "-q", "-b", "main"], cwd=path)
+    subprocess.check_call(["git", "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"], cwd=path)
+    subprocess.check_call(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x"], cwd=path)
+    return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=path, text=True).strip()
+
+
+def fill_launcher(dest, games):
+    """A launcher snapshot the latest build can verify and run."""
+    for rel in ("index.html", "favicon.svg", "package.json", "netlify.toml"):
+        shutil.copy2(os.path.join(ROOT, rel), os.path.join(dest, rel))
+    shutil.copytree(os.path.join(ROOT, "netlify"), os.path.join(dest, "netlify"))
+    shutil.copytree(os.path.join(ROOT, "img"), os.path.join(dest, "img"))
+    os.makedirs(os.path.join(dest, "scripts"), exist_ok=True)
+    shutil.copy2(os.path.join(ROOT, "scripts", "build-arcade.mjs"), os.path.join(dest, "scripts", "build-arcade.mjs"))
+    write(os.path.join(dest, "arcade.json"), json.dumps({"games": games}))
+    cards = [{"id": g["slug"], "name": g["name"], "path": "/%s/" % g["slug"]} for g in games]
+    write(os.path.join(dest, "games.json"), json.dumps({"games": cards}))
+    head = hex40("1111111", "1")
+    tree = snapshot_lib.stamp_snapshot(dest, head)
+    return head, tree
+
+
+def launcher_record(snap, head, tree):
+    return {"prs": [{
+        "number": 1, "merged": True, "status": "merged", "merge_sha": head,
+        "merge_tree_sha": tree, "merge_tree": tree, "tree_sha": tree, "head_sha": head,
+        "tree_snapshot": snap, "merged_at": "2026-12-18T12:00:00-05:00",
+    }]}
+
+
+def game(slug, repo, **over):
+    row = {"slug": slug, "live": True, "name": slug, "repo": repo, "ref": "main", "dir": "",
+           "rooms": False, "roomRe": "^$"}
+    row.update(over)
+    return row
+
+
+def stubs(root):
+    bindir = os.path.join(root, "bin")
+    os.makedirs(bindir, exist_ok=True)
+    write(os.path.join(bindir, "netlify"), textwrap.dedent("""\
+        #!/bin/bash
+        echo "netlify $*" >> "$NETLIFY_LOG"
+        for a in "$@"; do case "$a" in *prod*) echo "PROD FLAG" >&2; exit 9;; esac; done
+        if [ "$1" = "deploy" ]; then echo '{"deploy_id":"stubdeploy0001"}'; exit 0; fi
+        if [ "$1" = "api" ]; then echo '{"state":"ready","site_id":"a746b999-aebf-466c-8a33-91bba2f83b9a","context":"deploy-preview"}'; exit 0; fi
+        exit 0
+    """))
+    write(os.path.join(bindir, "curl"), "#!/bin/bash\necho 401\n")
+    os.chmod(os.path.join(bindir, "netlify"), 0o755)
+    os.chmod(os.path.join(bindir, "curl"), 0o755)
+    open(os.path.join(root, "netlify.log"), "w").close()
+
+
+def save_state(root, repos):
+    write(os.path.join(root, "state.json"), json.dumps({"repos": repos}))
+
+
+def run_build(root, args):
+    env = os.environ.copy()
+    env["GITGUY_ROOT"] = root
+    env["GITGUY_LOGDIR"] = os.path.join(root, "logs")
+    env["GITGUY_UPLOADS"] = os.path.join(root, "uploads")
+    env["GITGUY_ARCADE_SRC"] = os.path.join(root, "arcade-src")
+    env["NETLIFY_LOG"] = os.path.join(root, "netlify.log")
+    env["PATH"] = os.path.join(root, "bin") + os.pathsep + env.get("PATH", "")
+    return subprocess.run(["bash", BUILD] + args, cwd=root, env=env, capture_output=True, text=True, timeout=180)
+
+
+def netlify_log(root):
+    with open(os.path.join(root, "netlify.log"), encoding="utf-8") as f:
+        return f.read()
+
+
+def site_text(root, rel):
+    with open(os.path.join(root, "work", "latest", "build", "site", rel), encoding="utf-8") as f:
+        return f.read()
+
+
+def new_root():
+    root = tempfile.mkdtemp(prefix="watch-behavior-")
+    stubs(root)
+    os.makedirs(os.path.join(root, "uploads"), exist_ok=True)
+    os.makedirs(os.path.join(root, "snaps"), exist_ok=True)
+    return root
+
+
+def test_block_reasons_and_saved_tree():
+    assert snapshot_lib.block_reasons(
+        [{"slug": "gearfall", "reason": "local clone gearfall is at abc but state's newest merge is def"}], []
+    ) == ["gearfall: local clone gearfall is at abc but state's newest merge is def"]
+    missing = snapshot_lib.block_reasons([], [{"slug": "shovel-guy", "present": False, "version": "1", "sha": "abc"}])
+    assert missing == ["shovel-guy: missing from the built site"]
+    blank = snapshot_lib.block_reasons([], [{"slug": "plain", "present": True, "version": "", "sha": ""}])
+    assert blank == ["plain: neither a version nor a commit to display"]
+    assert snapshot_lib.block_reasons([], [{"slug": "ok", "present": True, "version": "0.1.1", "sha": ""}]) == []
+    assert snapshot_lib.block_reasons([], [{"slug": "ok", "present": True, "version": "", "sha": "abc1234"}]) == []
+
+    snap = tempfile.mkdtemp(prefix="snap-tree-")
+    try:
+        write(os.path.join(snap, "index.html"), "<!doctype html>NEW")
+        head = hex40("7e98c35", "b")
+        tree = snapshot_lib.stamp_snapshot(snap, head)
+        ok, why, got_head, got_tree = snapshot_lib.verify_saved_against_merge_tree(snap, tree)
+        assert ok, why
+        assert got_head == head and got_tree == tree
+        with open(os.path.join(snap, "index.html"), "a", encoding="utf-8") as f:
+            f.write("tampered")
+        ok2, why2, _, _ = snapshot_lib.verify_saved_against_merge_tree(snap, tree)
+        assert not ok2, why2
+        assert "do not match" in why2
+    finally:
+        shutil.rmtree(snap, ignore_errors=True)
+
+
+def test_skipped_game_blocks_deploy():
+    root = new_root()
+    try:
+        row = game("gearfall", "gearfall", include=["index.html"])
+        lsnap = os.path.join(root, "snaps", "launcher")
+        os.makedirs(lsnap)
+        lhead, ltree = fill_launcher(lsnap, [row])
+        clone = os.path.join(root, "arcade-src", "gearfall")
+        clone_sha = git_commit(clone, "index.html", "<!doctype html>CLONE GEAR")
+        merge_sha = hex40("6b3f620", "d")
+        if merge_sha == clone_sha or merge_sha[:7] == clone_sha[:7]:
+            merge_sha = hex40("6b3f621", "d")
+        save_state(root, {
+            "game-launcher": launcher_record(lsnap, lhead, ltree),
+            "gearfall": {"prs": [{
+                "number": 4, "merged": True, "status": "merged", "merge_sha": merge_sha,
+                "head_sha": None, "tree_snapshot": None, "merged_at": "2026-12-18T08:24:00-05:00",
+            }]},
+        })
+        r = run_build(root, [])
+        out = r.stdout + "\n" + r.stderr
+        assert r.returncode != 0, out
+        assert "refusing to deploy" in out, out
+        assert "gearfall" in out, out
+        assert "newest merge" in out, out
+        assert netlify_log(root) == "", netlify_log(root)
+        assert "PROD" not in out
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def test_missing_version_and_commit_blocks_deploy():
+    root = new_root()
+    try:
+        row = game("plain", "plain", include=["index.html"])
+        lsnap = os.path.join(root, "snaps", "launcher")
+        os.makedirs(lsnap)
+        lhead, ltree = fill_launcher(lsnap, [row])
+        snap = os.path.join(root, "snaps", "plain")
+        os.makedirs(snap)
+        write(os.path.join(snap, "index.html"), "<!doctype html><title>Plain</title>")
+        tree = snapshot_lib.stamp_snapshot(snap, hex40("e194c26", "f"))
+        save_state(root, {
+            "game-launcher": launcher_record(lsnap, lhead, ltree),
+            "plain": {"prs": [
+                {"number": 1, "merged": True, "status": "merged", "merge_sha": hex40("62e3d46", "a"),
+                 "merged_at": "2026-12-17T00:00:00-05:00"},
+                {"number": 2, "merged": False, "status": "preview built", "head_sha": None,
+                 "tree_sha": tree, "tree_snapshot": snap, "base_sha": hex40("62e3d46", "a"),
+                 "preview_built_at": "2026-12-18T10:00:00-05:00"},
+            ]},
+        })
+        r = run_build(root, [])
+        out = r.stdout + "\n" + r.stderr
+        assert r.returncode != 0, out
+        assert "refusing to deploy" in out, out
+        assert "plain: neither a version nor a commit to display" in out, out
+        assert netlify_log(root) == "", netlify_log(root)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def test_saved_merge_files_are_included_when_preview_failed():
+    root = new_root()
+    try:
+        row = game("gearfall", "gearfall", include=["index.html"])
+        lsnap = os.path.join(root, "snaps", "launcher")
+        os.makedirs(lsnap)
+        lhead, ltree = fill_launcher(lsnap, [row])
+        good = os.path.join(root, "uploads", "gearfall-7e98c35")
+        os.makedirs(good)
+        write(os.path.join(good, "index.html"), "<!doctype html><title>Gearfall</title>NEW GEAR")
+        write(os.path.join(good, "package.json"), '{"version":"0.3.1"}\n')
+        head = hex40("7e98c35", "b")
+        tree = snapshot_lib.stamp_snapshot(good, head)
+        old = os.path.join(root, "uploads", "gearfall-5816e63")
+        os.makedirs(old)
+        write(os.path.join(old, "index.html"), "<!doctype html>OLD GEAR")
+        write(os.path.join(old, "package.json"), '{"version":"0.2.0"}\n')
+        old_head = hex40("5816e63", "c")
+        old_tree = snapshot_lib.stamp_snapshot(old, old_head)
+        clone = os.path.join(root, "arcade-src", "gearfall")
+        clone_sha = git_commit(clone, "index.html", "<!doctype html>CLONE GEAR")
+        merge_sha = hex40("6b3f620", "d")
+        if merge_sha == clone_sha or merge_sha[:7] == clone_sha[:7]:
+            merge_sha = hex40("6b3f621", "d")
+        old_merge = hex40("8262c9e", "e")
+        save_state(root, {
+            "game-launcher": launcher_record(lsnap, lhead, ltree),
+            "gearfall": {
+                "main_source": {"pr": 3, "snapshot": old, "merge_sha": old_merge},
+                "prs": [
+                    {"number": 3, "merged": True, "status": "merged", "merge_sha": old_merge,
+                     "merge_tree_sha": old_tree, "tree_sha": old_tree, "head_sha": old_head,
+                     "tree_snapshot": old, "merged_at": "2026-12-17T12:00:00-05:00"},
+                    {"number": 4, "merged": True, "status": "merged", "merge_sha": merge_sha,
+                     "merge_tree_sha": tree, "merge_tree": tree, "head_sha": None, "tree_snapshot": None,
+                     "tree_sha": None, "merged_at": "2026-12-18T08:24:00-05:00"},
+                ],
+            },
+        })
+        r = run_build(root, ["--dry-run"])
+        out = r.stdout + "\n" + r.stderr
+        assert r.returncode == 0, out
+        built = site_text(root, "gearfall/index.html")
+        assert "NEW GEAR" in built, built
+        assert "OLD GEAR" not in built and "CLONE GEAR" not in built
+        info = json.loads(site_text(root, "arcade-build.json"))
+        row_out = next(g for g in info["games"] if g["slug"] == "gearfall")
+        assert row_out["version"] == "0.3.1", row_out
+        assert row_out["sha"] == merge_sha[:7], row_out
+        assert netlify_log(root) == ""
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def test_merged_event_records_saved_files_after_failed_preview():
+    root = new_root()
+    try:
+        good = os.path.join(root, "uploads", "gearfall-7e98c35")
+        os.makedirs(good)
+        write(os.path.join(good, "index.html"), "<!doctype html>NEW GEAR")
+        head = hex40("7e98c35", "b")
+        tree = snapshot_lib.stamp_snapshot(good, head)
+        wrong = os.path.join(root, "uploads", "gearfall-aaaaaaa")
+        os.makedirs(wrong)
+        write(os.path.join(wrong, "index.html"), "<!doctype html>WRONG")
+        snapshot_lib.stamp_snapshot(wrong, hex40("aaaaaaa", "c"))
+        merge_sha = hex40("6b3f620", "d")
+        old_merge = hex40("8262c9e", "e")
+        save_state(root, {"gearfall": {
+            "main_source": {"pr": 3, "from_pr": 3, "snapshot": "/tmp/does-not-exist-pr3", "merge_sha": old_merge},
+            "prs": [{
+                "number": 4, "merged": False, "status": "preview failed", "head_sha": None,
+                "tree_snapshot": None, "tree_sha": None,
+            }],
+        }})
+        write(os.path.join(root, "build-latest.sh"), "#!/bin/bash\necho stub >> \"$GITGUY_ROOT/bl-calls.log\"\nexit 0\n")
+        os.chmod(os.path.join(root, "build-latest.sh"), 0o755)
+        env = os.environ.copy()
+        env["GITGUY_ROOT"] = root
+        env["GITGUY_LOGDIR"] = os.path.join(root, "logs")
+        env["GITGUY_UPLOADS"] = os.path.join(root, "uploads")
+        r = subprocess.run(
+            [sys.executable, HANDLER, "--event", "merged", "--repo", "gearfall", "--pr", "4",
+             "--merge-sha", merge_sha, "--merge-tree", tree],
+            cwd=root, env=env, capture_output=True, text=True, timeout=60)
+        out = r.stdout + "\n" + r.stderr
+        assert r.returncode == 0, out
+        assert "(main source)" in out, out
+        state = json.load(open(os.path.join(root, "state.json"), encoding="utf-8"))
+        pr = state["repos"]["gearfall"]["prs"][0]
+        src = state["repos"]["gearfall"]["main_source"]
+        assert pr["merged"] is True
+        assert pr["tree_snapshot"] == good, pr
+        assert pr["head_sha"] == head, pr
+        assert pr["tree_sha"] == tree
+        assert src["pr"] == 4 and src["snapshot"] == good, src
+        assert src["merge_sha"] == merge_sha
+        assert "preview build had not succeeded" in src["how"]
+        assert "does-not-exist-pr3" not in src["snapshot"]
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def shovel_snapshot(root, vite_js):
+    snap = os.path.join(root, "snaps", "shovel-pr")
+    os.makedirs(os.path.join(snap, "vendor"), exist_ok=True)
+    shutil.copytree(FAKE_VITE, os.path.join(snap, "vendor", "fake-vite"))
+    write(os.path.join(snap, "vendor", "fake-vite", "vite.js"), vite_js)
+    os.chmod(os.path.join(snap, "vendor", "fake-vite", "vite.js"), 0o755)
+    write(os.path.join(snap, "index.html"), "<!doctype html><title>Shovel Guy</title><h1>Frost Caves</h1>\n")
+    write(os.path.join(snap, "package.json"), json.dumps({
+        "name": "shovel-guy", "version": "0.2.0", "private": True,
+        "scripts": {"build": "vite build"},
+        "devDependencies": {"vite": "file:vendor/fake-vite"},
+    }))
+    # No site/ folder: the committed tree is the Vite source.
+    head = hex40("e194c26", "1")
+    tree = snapshot_lib.stamp_snapshot(snap, head)
+    return snap, head, tree
+
+
+def shovel_main(root):
+    snap = os.path.join(root, "snaps", "shovel-main")
+    os.makedirs(os.path.join(snap, "site"), exist_ok=True)
+    write(os.path.join(snap, "site", "index.html"), "<!doctype html><title>Shovel Guy</title>OLD MAIN\n")
+    write(os.path.join(snap, "site", "package.json"), '{"version":"0.1.1"}\n')
+    head = hex40("62e3d46", "2")
+    tree = snapshot_lib.stamp_snapshot(snap, head)
+    return snap, head, tree
+
+
+def test_open_vite_pr_without_site_is_included():
+    root = new_root()
+    try:
+        row = game("shovel-guy", "shovel-guy", dir="site")
+        lsnap = os.path.join(root, "snaps", "launcher")
+        os.makedirs(lsnap)
+        lhead, ltree = fill_launcher(lsnap, [row])
+        pr_snap, pr_head, pr_tree = shovel_snapshot(root, open(os.path.join(FAKE_VITE, "vite.js"), encoding="utf-8").read())
+        main_snap, main_head, main_tree = shovel_main(root)
+        main_sha = hex40("62e3d46", "3")
+        save_state(root, {
+            "game-launcher": launcher_record(lsnap, lhead, ltree),
+            "shovel-guy": {"prs": [
+                {"number": 2, "merged": True, "status": "merged", "merge_sha": main_sha,
+                 "merge_tree_sha": main_tree, "merge_tree": main_tree, "tree_sha": main_tree,
+                 "head_sha": main_head, "tree_snapshot": main_snap, "merged_at": "2026-12-17T12:00:00-05:00"},
+                {"number": 3, "merged": False, "status": "preview built", "head_sha": pr_head,
+                 "tree_sha": pr_tree, "tree_snapshot": pr_snap, "base_sha": main_sha,
+                 "preview_built_at": "2026-12-18T11:00:00-05:00"},
+            ]},
+        })
+        r = run_build(root, ["--dry-run"])
+        out = r.stdout + "\n" + r.stderr
+        assert r.returncode == 0, out
+        built = site_text(root, "shovel-guy/index.html")
+        assert "Frost Caves" in built, built
+        assert "OLD MAIN" not in built
+        info = json.loads(site_text(root, "arcade-build.json"))
+        row_out = next(g for g in info["games"] if g["slug"] == "shovel-guy")
+        assert row_out["version"] == "0.2.0", row_out
+        man = json.loads(site_text(root, "latest.json"))
+        got = next(g for g in man["games"] if g["slug"] == "shovel-guy")
+        assert got["source"] == "PR #3", got
+        assert got["sha"] == pr_head
+        assert netlify_log(root) == ""
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def test_open_vite_pr_that_cannot_build_blocks_deploy():
+    root = new_root()
+    try:
+        row = game("shovel-guy", "shovel-guy", dir="site")
+        lsnap = os.path.join(root, "snaps", "launcher")
+        os.makedirs(lsnap)
+        lhead, ltree = fill_launcher(lsnap, [row])
+        failing = "#!/usr/bin/env node\nprocess.stderr.write('vite exploded\\n'); process.exit(1);\n"
+        pr_snap, pr_head, pr_tree = shovel_snapshot(root, failing)
+        main_snap, main_head, main_tree = shovel_main(root)
+        main_sha = hex40("62e3d46", "3")
+        save_state(root, {
+            "game-launcher": launcher_record(lsnap, lhead, ltree),
+            "shovel-guy": {"prs": [
+                {"number": 2, "merged": True, "status": "merged", "merge_sha": main_sha,
+                 "merge_tree_sha": main_tree, "tree_sha": main_tree, "head_sha": main_head,
+                 "tree_snapshot": main_snap, "merged_at": "2026-12-17T12:00:00-05:00"},
+                {"number": 3, "merged": False, "status": "preview built", "head_sha": pr_head,
+                 "tree_sha": pr_tree, "tree_snapshot": pr_snap, "base_sha": main_sha,
+                 "preview_built_at": "2026-12-18T11:00:00-05:00"},
+            ]},
+        })
+        r = run_build(root, [])
+        out = r.stdout + "\n" + r.stderr
+        assert r.returncode != 0, out
+        assert "shovel-guy" in out and "vite build failed" in out, out
+        assert "refusing to deploy" in out, out
+        assert "OLD MAIN" not in out
+        assert netlify_log(root) == "", netlify_log(root)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+TESTS = [
+    test_block_reasons_and_saved_tree,
+    test_skipped_game_blocks_deploy,
+    test_missing_version_and_commit_blocks_deploy,
+    test_saved_merge_files_are_included_when_preview_failed,
+    test_merged_event_records_saved_files_after_failed_preview,
+    test_open_vite_pr_without_site_is_included,
+    test_open_vite_pr_that_cannot_build_blocks_deploy,
+]
+
+
+def main():
+    failed = 0
+    for fn in TESTS:
+        try:
+            fn()
+        except Exception:
+            failed += 1
+            print("FAIL", fn.__name__)
+            traceback.print_exc()
+        else:
+            print("ok", fn.__name__)
+    print("%d passed, %d failed" % (len(TESTS) - failed, failed))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

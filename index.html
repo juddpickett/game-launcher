@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="version" content="2.2.11">
+<meta name="version" content="2.2.12">
 <title>Game Launchpad</title>
 <meta name="description" content="A private launchpad for live and test games.">
 <meta name="theme-color" content="#1a2230">
@@ -204,7 +204,14 @@ h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: .02em; color:
       var href = path || (url && mode === "live" && /^[a-z0-9-]+$/.test(g.site || "") ? "/go?game=" + encodeURIComponent(g.site) : url);
       var build = "";
       var testInfo = testPath && onTestSite && built ? built[gameOf(testPath)] : null; // versions are only known on the test build itself
-      if (mode === "test") build = '<span class="build">' + (!url ? "no test yet" : testInfo && (testInfo.version || testInfo.sha) ? esc(testInfo.version ? "v" + String(testInfo.version).replace(/^v/, "") : String(testInfo.sha)) : "newest build") + '</span>';
+      // v2.2.12: a game with neither a version nor a commit is a failed test build, so the card does not invent a label.
+      var testLabel = "";
+      if (mode === "test") {
+        if (!url) testLabel = "no test yet";
+        else if (testInfo && testInfo.version) testLabel = "v" + String(testInfo.version).replace(/^v/, "");
+        else if (testInfo && testInfo.sha) testLabel = String(testInfo.sha);
+        build = testLabel ? '<span class="build">' + esc(testLabel) + '</span>' : "";
+      }
       else if (path && info) build = '<span class="build">' + esc((info.version ? "v" + String(info.version).replace(/^v/, "") : String(info.sha || "")) + (info.live ? "" : " · draft")) + '</span>';
       else if (closed) build = '<span class="build">not live yet</span>';
       var inner = iconFor(g) + '<span class="name">' + esc(g.name) + '</span>' + build;

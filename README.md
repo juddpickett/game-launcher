@@ -64,6 +64,10 @@ game or eleven.
 - **Old game sites:** lock their production deploys (Site configuration → Build & deploy → Stop auto publishing) so
   nothing publishes there by accident. They keep working through `/go` until you retire them.
 
+## Test launcher (`latest`)
+
+The PR watcher rebuilds https://latest--game-launchpad-pickett.netlify.app with the scripts in `watch/`. That folder is the copy that gets reviewed. The copy installed at `/workspace/gitguy/` on the gitguy computer should match it. `watch/build-latest.sh` does not deploy that draft if a game that belongs on the launcher was skipped, is missing from the built site, or has neither a version nor a commit. The `latest` alias stays on the previous deploy, and the output names the game and the reason.
+
 ### Adding a game
 Add it to arcade.json (folder name, repo, branch, the folder that gets published or the files to include, room-code
 shape if it has online rooms) and to games.json with `"path": "/<folder>/"`. Run the build: it tells you about any
