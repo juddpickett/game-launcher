@@ -478,6 +478,280 @@ def test_fetch_pr_finds_fmt_helper_and_it_rewrites_the_listing():
         shutil.rmtree(td, ignore_errors=True)
 
 
+SECRET_NAMES = (
+    "GITHUB_READ_TOKEN", "NETLIFY_AUTH_TOKEN", "LAUNCHPAD_PASSWORD",
+    "LAUNCHPAD_TEST_PASSWORD", "GEMINI_API_KEY", "CLOUDFLARE_API_TOKEN",
+)
+
+
+def handler_env(root, bindir=None):
+    env = os.environ.copy()
+    for name in SECRET_NAMES:
+        env.pop(name, None)
+    env["GITGUY_ROOT"] = root
+    env["GITGUY_LOGDIR"] = os.path.join(root, "logs")
+    env["GITGUY_UPLOADS"] = os.path.join(root, "uploads")
+    env["GITGUY_GIT_CACHE"] = os.path.join(root, "git-cache")
+    os.makedirs(env["GITGUY_LOGDIR"], exist_ok=True)
+    os.makedirs(env["GITGUY_UPLOADS"], exist_ok=True)
+    os.makedirs(env["GITGUY_GIT_CACHE"], exist_ok=True)
+    if bindir:
+        env["PATH"] = bindir + os.pathsep + env.get("PATH", "")
+    return env
+
+
+def run_handler(root, args, stdin=None, bindir=None):
+    return subprocess.run(
+        [sys.executable, HANDLER] + args,
+        cwd=root, env=handler_env(root, bindir),
+        input=stdin, capture_output=True, text=True, timeout=60)
+
+
+def test_unsafe_branch_and_base_names_are_rejected():
+    root = tempfile.mkdtemp(prefix="refs-")
+    try:
+        marker = os.path.join(root, "pwn-marker")
+        sha = "a" * 40
+        cases = [
+            ["--branch", "x$(touch %s)" % marker],
+            ["--base", "main;id"],
+            ["--base", "main`id`"],
+            ["--branch", "a/../b"],
+            ["--branch", "foo.lock"],
+            ["--branch=-x"],
+        ]
+        for extra in cases:
+            args = ["--event", "pushed", "--repo", "sample", "--pr", "1", "--sha", sha] + extra
+            r = run_handler(root, args)
+            out = r.stdout + "\n" + r.stderr
+            assert r.returncode == 4, (extra, r.returncode, out)
+            assert "bad --" in out, out
+            assert not os.path.exists(marker), marker
+        r = run_handler(root, ["--meta-stdin", "--dry-run"], stdin=json.dumps({
+            "repo": "sample", "pr": 1, "event": "pushed", "sha": sha,
+            "branch": "x$(touch %s)" % marker, "base": "main",
+        }))
+        assert r.returncode == 4, r.stderr
+        assert not os.path.exists(marker)
+        r = run_handler(root, ["--meta-stdin", "--dry-run"], stdin="nope")
+        assert r.returncode == 4
+        assert "not valid JSON" in (r.stdout + r.stderr)
+        r = run_handler(root, ["--event", "pushed", "--repo", "sample", "--pr", "1", "--prod"])
+        assert r.returncode == 4
+        assert "REFUSED" in (r.stdout + r.stderr)
+        save_state(root, {})
+        r = run_handler(root, ["--event", "pushed", "--repo", "sample", "--pr", "1", "--sha", sha,
+                               "--branch", "claude/project-thread-af3vav-172", "--base", "main"])
+        out = r.stdout + "\n" + r.stderr
+        assert r.returncode == 0, out
+        assert "NEEDS SITE" in out, out
+        assert "bad --" not in out
+        save_state(root, {"sample": {"prs": []}})
+        r = run_handler(root, ["--meta-stdin", "--force-dry-run"], stdin=json.dumps({
+            "repo": "sample", "pr": 1, "event": "pushed", "sha": sha,
+            "head_repo": "someone/sample",
+        }))
+        assert r.returncode == 0, r.stderr
+        assert "SKIPPED fork" in r.stdout
+        refused = subprocess.run(["bash", BUILD, "--prod"], capture_output=True, text=True)
+        assert refused.returncode != 0
+        assert "refusing argument" in (refused.stdout + refused.stderr)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def test_pr_test_run_does_not_receive_secrets():
+    import importlib.util
+    root = tempfile.mkdtemp(prefix="secrets-")
+    snap = os.path.join(root, "snap")
+    os.makedirs(snap)
+    write(os.path.join(snap, "package.json"), json.dumps({
+        "name": "dummy", "version": "0.0.1", "scripts": {"test": "node planted.js"},
+    }))
+    write(os.path.join(snap, "planted.js"), textwrap.dedent("""\
+        const names = %s;
+        const seen = names.filter((n) => process.env[n] !== undefined);
+        console.log("ENVSEEN=" + JSON.stringify(seen));
+        console.log("HOME=" + (process.env.HOME || ""));
+        console.log("XDG=" + (process.env.XDG_CONFIG_HOME || ""));
+        console.log("# pass 3");
+        console.log("# fail 0");
+    """) % json.dumps(list(SECRET_NAMES)))
+    parent_home = os.environ.get("HOME", "")
+    fakes = {name: "fake-secret-%s" % name for name in SECRET_NAMES}
+    for name, value in fakes.items():
+        os.environ[name] = value
+    try:
+        spec = importlib.util.spec_from_file_location("hpe_sandbox", HANDLER)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        summary = mod.run_tests(snap, os.path.join(root, "work"))
+        assert summary == "3 passed, 0 failed", summary
+        assert mod.STRICT_TESTS_RE.match(summary)
+        for value in fakes.values():
+            assert value not in summary
+        home = mod.new_sandbox_home()
+        env = mod.pr_sandbox_env(home)
+        for name in SECRET_NAMES:
+            assert name not in env
+        assert env["HOME"] == home
+        assert env["HOME"] != parent_home
+        assert env["XDG_CONFIG_HOME"].startswith(home)
+        proc = subprocess.run(
+            ["node", "planted.js"], cwd=snap, env=env, capture_output=True, text=True)
+        out = proc.stdout
+        assert "ENVSEEN=[]" in out, out
+        assert "HOME=" + home in out
+        for value in fakes.values():
+            assert value not in out
+        mod.cleanup_sandboxes()
+    finally:
+        for name in SECRET_NAMES:
+            os.environ.pop(name, None)
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def test_stale_head_does_not_change_state():
+    root = tempfile.mkdtemp(prefix="stale-")
+    try:
+        bindir = os.path.join(root, "bin")
+        os.makedirs(bindir)
+        remote = os.path.join(root, "remote-head")
+        real = shutil.which("git")
+        write(os.path.join(bindir, "git"), textwrap.dedent("""\
+            #!/bin/sh
+            for a in "$@"; do
+              if [ "$a" = "ls-remote" ]; then
+                if [ -s "$REMOTE_HEAD_FILE" ]; then
+                  printf '%%s\\t%%s\\n' "$(cat "$REMOTE_HEAD_FILE")" "${@: -1}"
+                fi
+                exit 0
+              fi
+              if [ "$a" = "fetch" ]; then
+                echo "fetch blocked" >&2
+                exit 1
+              fi
+            done
+            exec %s "$@"
+        """) % real)
+        os.chmod(os.path.join(bindir, "git"), 0o755)
+        env = handler_env(root, bindir)
+        env["REMOTE_HEAD_FILE"] = remote
+        newer = "b" * 40
+        older = "c" * 40
+        save_state(root, {"sample": {"prs": [{
+            "number": 4, "head_sha": newer, "status": "preview built",
+            "previous_heads": [older],
+        }]}})
+        before = open(os.path.join(root, "state.json"), "rb").read()
+        write(remote, "d" * 40)
+        r = subprocess.run(
+            [sys.executable, HANDLER, "--event", "pushed", "--repo", "sample", "--pr", "4", "--sha", older],
+            cwd=root, env=env, capture_output=True, text=True, timeout=60)
+        out = r.stdout + "\n" + r.stderr
+        assert r.returncode == 3, out
+        assert "HEAD MOVED" in out
+        assert open(os.path.join(root, "state.json"), "rb").read() == before
+
+        write(remote, "")
+        r = subprocess.run(
+            [sys.executable, HANDLER, "--event", "pushed", "--repo", "sample", "--pr", "4", "--sha", older],
+            cwd=root, env=env, capture_output=True, text=True, timeout=60)
+        out = r.stdout + "\n" + r.stderr
+        assert r.returncode == 3, out
+        assert "older head already replaced" in out
+        assert open(os.path.join(root, "state.json"), "rb").read() == before
+
+        work = os.path.join(root, "src")
+        os.makedirs(work)
+        subprocess.check_call(["git", "init", "-q", "-b", "main"], cwd=work)
+        write(os.path.join(work, "f"), "one\n")
+        subprocess.check_call(["git", "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"], cwd=work)
+        subprocess.check_call(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "old"], cwd=work)
+        old_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=work, text=True).strip()
+        write(os.path.join(work, "f"), "two\n")
+        subprocess.check_call(["git", "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"], cwd=work)
+        subprocess.check_call(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "new"], cwd=work)
+        new_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=work, text=True).strip()
+        gitdir = os.path.join(root, "git-cache", "sample.git")
+        subprocess.check_call(["git", "clone", "-q", "--bare", work, gitdir])
+        subprocess.check_call(["git", "--git-dir", gitdir, "update-ref", "refs/pr/4", new_sha])
+        save_state(root, {"sample": {"prs": [{
+            "number": 4, "head_sha": new_sha, "status": "preview built",
+        }]}})
+        before = open(os.path.join(root, "state.json"), "rb").read()
+        r = subprocess.run(
+            [sys.executable, HANDLER, "--event", "pushed", "--repo", "sample", "--pr", "4", "--sha", old_sha],
+            cwd=root, env=env, capture_output=True, text=True, timeout=60)
+        out = r.stdout + "\n" + r.stderr
+        assert r.returncode == 3, out
+        assert "ancestor" in out or "last fetched head" in out, out
+        assert open(os.path.join(root, "state.json"), "rb").read() == before
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def test_merge_without_readable_tree_does_not_replace_main():
+    root = tempfile.mkdtemp(prefix="merge-tree-")
+    try:
+        bindir = os.path.join(root, "bin")
+        os.makedirs(bindir)
+        real = shutil.which("git")
+        write(os.path.join(bindir, "git"), "#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = fetch ] && exit 1; done\nexec %s \"$@\"\n" % real)
+        os.chmod(os.path.join(bindir, "git"), 0o755)
+        write(os.path.join(root, "build-latest.sh"), "#!/bin/bash\nexit 0\n")
+        os.chmod(os.path.join(root, "build-latest.sh"), 0o755)
+        old = "/snapshots/older-main"
+        save_state(root, {"sample": {
+            "main_source": {"pr": 1, "snapshot": old, "merge_sha": "b" * 40},
+            "prs": [{"number": 2, "merged": False, "status": "preview built", "head_sha": "c" * 40}],
+        }})
+        before = open(os.path.join(root, "state.json"), "rb").read()
+        dry = run_handler(root, ["--event", "merged", "--repo", "sample", "--pr", "2",
+                                 "--merge-sha", "d" * 40, "--dry-run"], bindir=bindir)
+        assert dry.returncode == 0, dry.stderr
+        assert "DRY RUN" in dry.stdout
+        assert open(os.path.join(root, "state.json"), "rb").read() == before
+        live = run_handler(root, ["--event", "merged", "--repo", "sample", "--pr", "2",
+                                  "--merge-sha", "d" * 40], bindir=bindir)
+        out = live.stdout + "\n" + live.stderr
+        assert live.returncode == 0, out
+        assert "(main source)" not in live.stdout
+        state = json.load(open(os.path.join(root, "state.json"), encoding="utf-8"))
+        assert state["repos"]["sample"]["main_source"]["snapshot"] == old
+        assert state["repos"]["sample"]["prs"][0]["merged"] is True
+        errors = json.load(open(os.path.join(root, "last-errors.json"), encoding="utf-8"))
+        assert any(e.get("kind") == "merge_tree_unreadable" for e in errors["errors"])
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def test_gate_failure_stays_out_of_the_ship_list():
+    root = tempfile.mkdtemp(prefix="gate-view-")
+    try:
+        sha_bad = "e" * 40
+        sha_ok = "f" * 40
+        save_state(root, {"sample": {"prs": [
+            {"number": 1, "head_sha": sha_bad, "status": "gate check failed",
+             "preview_deploy_id": "dep-bad", "gate_check_failed": True,
+             "preview_url": "https://bad--example.netlify.app", "npm_test": "1 passed, 1 failed"},
+            {"number": 2, "head_sha": sha_ok, "status": "preview built, shipcheck pending",
+             "preview_deploy_id": "dep-ok", "gate_check_failed": False,
+             "preview_url": "https://ok--example.netlify.app", "npm_test": "3 passed, 0 failed",
+             "preview_built_at": "2026-12-18T12:00:00-05:00"},
+        ]}})
+        r = run_handler(root, ["--refresh-views-only"])
+        assert r.returncode == 0, r.stderr
+        pending = json.load(open(os.path.join(root, "pending-shipcheck.json"), encoding="utf-8"))
+        nums = [item["pr"] for item in pending["pending"]]
+        assert 1 not in nums, pending
+        assert 2 in nums, pending
+        previews = open(os.path.join(root, "latest-previews.md"), encoding="utf-8").read()
+        assert "gate check failed" in previews
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
 TESTS = [
     test_fetch_pr_finds_fmt_helper_and_it_rewrites_the_listing,
     test_block_reasons_and_saved_tree,
@@ -487,6 +761,11 @@ TESTS = [
     test_merged_event_records_saved_files_after_failed_preview,
     test_open_vite_pr_without_site_is_included,
     test_open_vite_pr_that_cannot_build_blocks_deploy,
+    test_unsafe_branch_and_base_names_are_rejected,
+    test_pr_test_run_does_not_receive_secrets,
+    test_stale_head_does_not_change_state,
+    test_merge_without_readable_tree_does_not_replace_main,
+    test_gate_failure_stays_out_of_the_ship_list,
 ]
 
 
